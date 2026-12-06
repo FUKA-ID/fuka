@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -213,6 +214,15 @@ Array<double> System_of_eqs::do_col_J (int cc) {
 	return res ;
 }
 
+void System_of_eqs::update_unknown_term_eq(int i) {
+	// vars_to_terms zeroes the null theta modes of an unknown field (zero_null_theta_mode), so its shape variation is
+	// projected the same way: otherwise an axisymmetric shape mode feeds the top theta coefficient, which the next
+	// residual does not see
+	int const dom = term[i]->get_dom() ;
+	espace.get_domain(dom)->update_term_eq(term[i]) ;
+	espace.get_domain(dom)->zero_null_theta_mode(*term[i]->set_der_t(), dom) ;
+}
+
 void System_of_eqs::update_terms_from_variable_domains(const Array<int>& zedoms) {
   
 	for (int i=0 ; i<nterm ; i++) {
@@ -222,7 +232,7 @@ void System_of_eqs::update_terms_from_variable_domains(const Array<int>& zedoms)
 		  if (zedoms(d)==dom)
 		      todo = true ;
 	      if (todo)
-		espace.get_domain(dom)->update_term_eq (term[i]) ;
+		update_unknown_term_eq(i) ;
 	      else
 		term[i]->set_der_zero() ;
 	}

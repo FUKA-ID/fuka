@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement & Gregoire Martinon
 
@@ -877,6 +878,12 @@ class System_of_eqs {
 	* @param zedoms : the number of all the variable domains.
 	*/
 	void update_terms_from_variable_domains(const Array<int>& zedoms) ;
+	/**
+	* Shape variation of the \c Term_eq of an unknown field in a variable domain, with the null theta modes removed as
+	* \c vars_to_terms removes them from the field.
+	* @param i : index of the term in \c term.
+	*/
+	void update_unknown_term_eq(int i) ;
 
 	/**
 	* Does one step of the Newton-Raphson iteration with a linesearch algorithm.
