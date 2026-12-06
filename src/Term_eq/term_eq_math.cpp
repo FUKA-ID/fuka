@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -17,6 +18,7 @@
     along with Kadath.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "space.hpp"
 #include "term_eq.hpp"
 #include "scalar.hpp"
 
@@ -683,17 +685,47 @@ Term_eq sqrt (const Term_eq& so) {
 	return res ;
 }
 
+namespace {
+// Gives res, a partial derivative of so computed without index names (Domain::partial_cart), the index names and
+// the summation that partial_one_dom(dd, ind, so) would give it.
+Tensor name_partial (int dd, char ind, const Tensor& so, Tensor res) {
+	if ((!so.is_name_affected()) && (so.get_valence()>0))
+		return res ;
+	res.set_name_affected() ;
+	res.set_name_ind(0, ind) ;
+	bool dosum = false ;
+	for (int i=0 ; i<so.get_valence() ; i++) {
+		res.set_name_ind(i+1, so.get_name_ind()[i]) ;
+		dosum = dosum || (so.get_name_ind()[i]==ind) ;
+	}
+	return dosum ? res.do_summation_one_dom(dd) : res ;
+}
+}
+
 Term_eq partial (const Term_eq& so, char ind) {
 	Term_eq res (so.dom, so.type_data) ;
 	switch (so.type_data) {
 		case (TERM_D) :
 			cerr << "Partial only defined with respect to tensors" << endl ;
 			abort() ;
-		case (TERM_T) :
+		case (TERM_T) : {
 			res.val_t = new Tensor(partial_one_dom(so.dom, ind, *so.val_t)) ;
-			if (so.der_t!=0x0)
-				res.der_t = new Tensor(partial_one_dom(so.dom, ind, (*so.der_t))) ;
+			if (so.der_t==0x0)
+				break ;
+			// In a variable domain the collocation points move with the shape unknowns x, so by the chain rule
+			// d/dx (d_i f) = d_i (df/dx) + (d(d_i)/dx) f. partial_one_dom only gives the first term; the domain's
+			// partial_cart gives both once the shape derivative is set (it has no der while the mapping is fixed).
+			const Domain* zone = so.val_t->get_space().get_domain(so.dom) ;
+			if (zone->nbr_unknowns_from_adapted()>0) {
+				Term_eq const moving (zone->partial_cart(so)) ;
+				if (moving.der_t!=0x0) {
+					res.der_t = new Tensor(name_partial(so.dom, ind, *so.der_t, *moving.der_t)) ;
+					break ;
+				}
+			}
+			res.der_t = new Tensor(partial_one_dom(so.dom, ind, *so.der_t)) ;
 			break ;
+		}
 		default :
 			cerr << "Unknown data storage in partial" << endl ;
 			abort() ;
