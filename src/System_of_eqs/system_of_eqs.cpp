@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -271,12 +272,12 @@ System_of_eqs::~System_of_eqs() {
 	delete [] names_def_glob ;
       
 	for (int i=0 ; i<nopeuser ; i++)
-	    delete names_opeuser[i] ;
+	    delete [] names_opeuser[i] ;
 	delete [] names_opeuser ;
 	delete [] paruser ;
 
 	for (int i=0 ; i<nopeuser_bin ; i++)
-	    delete names_opeuser_bin[i] ;
+	    delete [] names_opeuser_bin[i] ;
 	delete [] names_opeuser_bin ;
 	delete [] paruser_bin ;
 
@@ -365,6 +366,8 @@ Ope_def_global* System_of_eqs::give_def_glob (int which) const {
 
 void System_of_eqs::vars_to_terms () {
 
+	field_generation ++ ;
+
 	for (int d=dom_min ; d<=dom_max ; d++)
 	  espace.get_domain(d)->vars_to_terms() ;
   
@@ -432,6 +435,35 @@ void System_of_eqs::add_var (const char*nom, Tensor& tt) {
 	
 	for (int dd=dom_min ; dd<=dom_max ; dd++) 
 	    nbr_unknowns += espace.get_domain(dd)->nbr_unknowns (tt, dd) ;
+}
+
+std::vector<int> System_of_eqs::unknown_domains () const {
+	// Order of xx_to_vars_variable_domains + xx_to_vars: shape unknowns of variable domains (-2), the double
+	// unknowns (-1), then every field domain by domain.
+	std::vector<int> domains (espace.nbr_unknowns_from_variable_domains(), -2) ;
+	domains.insert(domains.end(), nvar_double, -1) ;
+	for (int i=0 ; i<nvar ; i++)
+	  for (int dd=dom_min ; dd<=dom_max ; dd++)
+	    domains.insert(domains.end(), espace.get_domain(dd)->nbr_unknowns(*var[i], dd), dd) ;
+	return domains ;
+}
+
+std::vector<int> System_of_eqs::condition_domains () const {
+	std::vector<int> domains (neq_int, -1) ;
+	for (int i=0 ; i<neq ; i++)
+	  domains.insert(domains.end(), eq[i]->get_n_cond_tot(), eq[i]->get_dom()) ;
+	return domains ;
+}
+
+std::vector<int> System_of_eqs::condition_groups () const {
+	std::vector<int> groups ;
+	int group = 0 ;
+	for (int i=0 ; i<neq_int ; i++)
+	  groups.push_back(group++) ;
+	for (int i=0 ; i<neq ; i++)
+	  for (int cmp=0 ; cmp<eq[i]->get_n_comp() ; cmp++, group++)
+	    groups.insert(groups.end(), eq[i]->get_n_cond(cmp), group) ;
+	return groups ;
 }
 
 // Add a  constant
@@ -564,10 +596,11 @@ void System_of_eqs::xx_to_ders (const Array<double>& xx) {
 	int conte = 0 ;
 	int pos_term = 0 ;
 	
+	vd_clean = false ;
 	espace.xx_to_ders_variable_domains(xx, conte) ;
 	
 	for (int i=0 ; i<nvar_double ; i++) {
-		for (int dd=dom_min ; dd<dom_max ; dd++) {
+		for (int dd=dom_min ; dd<=dom_max ; dd++) {
 			term_double[pos_term]->set_der_d(xx(conte)) ;
 			pos_term ++ ;
 		}

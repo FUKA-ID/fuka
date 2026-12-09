@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
     Copyright 2020 Ludwig Jens Papenfort
@@ -286,6 +287,22 @@ void System_of_eqs::add_eq_matching_import (int dom, int bound, const char* nom,
 
 void System_of_eqs::add_eq_matching_import (int dom, int bound, const char* nom, const List_comp& list) {
 	add_eq_matching_import (dom, bound, nom, list.get_ncomp(), list.get_pcomp()) ;
+}
+
+void System_of_eqs::add_eq_matching_interface (int dom, const char* rac, const char* rac_der, int nused, Array<int>** pused) {
+	const Dim_array& inner = espace.get_domain(dom)->get_nbr_points() ;
+	const Dim_array& outer = espace.get_domain(dom+1)->get_nbr_points() ;
+	bool same_angular = (inner.get_ndim()==outer.get_ndim()) ;
+	for (int d=1 ; same_angular && d<inner.get_ndim() ; d++)
+		same_angular = (inner(d)==outer(d)) ;
+	if (same_angular) {
+		add_eq_matching (dom, OUTER_BC, rac, nused, pused) ;
+		add_eq_matching (dom, OUTER_BC, rac_der, nused, pused) ;
+	}
+	else {
+		add_eq_matching_import (dom, OUTER_BC, rac, nused, pused) ;
+		add_eq_matching_import (dom+1, INNER_BC, rac_der, nused, pused) ;
+	}
 }
 
 void System_of_eqs::add_eq_full (int dom, const char* nom, int n_cmp, Array<int>** p_cmp) {
