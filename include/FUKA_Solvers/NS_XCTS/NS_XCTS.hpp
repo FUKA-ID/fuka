@@ -1,273 +1,339 @@
 /**
  * @file NS_XCTS.hpp
  * @author Samuel Tootle (sdtootle@gmail.com)
- * @brief This is a rewrite of the isolated neutron star solvers using the XCTS
- * formulation The rewrite was both motivated to drastically clean up the code
- * for future maintenance as well as prepare for merger with Kadath master
- * branch
- * @date 2024-02-21
+ * @brief Isolated neutron stars in the XCTS formulation: non-rotating,
+ * uniformly and differentially rotating stages.
  *
- * @copyright Copyright (c) 2024, GNU General Public Licensev3
+ * Equations: arXiv:2103.09911 (FUKA).
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
  */
 #pragma once
+#include <array>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
 #include "codes_utilities.hpp"
 #include "kadath.hpp"
 #include "kadath_adapted.hpp"
 
 #include "Configurator/config_bco.hpp"
 #include "EOS/EOS.hh"
+#include "FUKA_Solvers/FUKA_XCTS_Solver_base.hpp"
+#include "FUKA_Solvers/utilities/refinement/sampled_constraints.hpp"
+#include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
+#include "FUKA_Solvers/utilities/sequences/ns_sequence.hpp"
+#include "FUKA_Solvers/utilities/sequences/parameter_sequence.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
-
-#include "Solvers/sequences/ns_sequence.hpp"
-#include "Solvers/sequences/parameter_sequence.hpp"
 
 /**
  * \addtogroup NS_XCTS
  * \ingroup FUKA
  * @{*/
 namespace Kadath::FUKA_Solvers {
-using namespace ::Kadath::FUKA_Config;
 
-struct NS_XCTS_BASE {
-    using base_space_t = Space_spheric_adapted;
-    using base_config_t = Kadath::FUKA_Config::kadath_config_boost<
-        Kadath::FUKA_Config::BCO_NS_INFO>;
+/**
+ * @brief Space, solution fields (conformal factor, lapse, shift,
+ * log-enthalpy and, for differential rotation, the angular velocity field),
+ * the mass / spin sequence, I/O, regrid, diagnostics and refinement hooks
+ * shared by the NS stages. The stellar surface is the outer boundary of
+ * domain 1 (the matter domains are 0 and 1).
+ */
+struct NS_XCTS_base
+    : public FUKA_XCTS_Solver_base<
+          Space_spheric_adapted,
+          FUKA_Config::kadath_config_boost<FUKA_Config::BCO_NS_INFO>> {
+    using solver_base_t = FUKA_XCTS_Solver_base<
+        Space_spheric_adapted,
+        FUKA_Config::kadath_config_boost<FUKA_Config::BCO_NS_INFO>>;
+    using res_t = Parameter_sequence<FUKA_Config::BCO_PARAMS>;
 
-    ptr_data_member(base_space_t, space, unique);
-    ptr_data_member(base_config_t, bconfig, unique);
-
-    using cfgen_t = CoordFields<base_space_t>;
-    using cfary_t = std::array<std::optional<Vector>, NUM_VECTORS>;
-
-   protected:
-    internal_variable(int, rank)
-    internal_variable(int, verbosity)
-    internal_variable(int, ndom)
-    internal_variable(std::string, outputdir)
-    internal_variable(int, last_stage_idx)
-    internal_variable(std::string, stagename)
-    internal_variable(STAGES, solver_stage);
-
-    // EOS Parameters - Perhaps this should be a container?
-    internal_variable(double, h_cut);
-    internal_variable(std::string, eos_file);
-    internal_variable(std::string, eos_type);
-
-    // Support containers
-    ptr_data_member(Base_tensor, basis, unique);
-    ptr_data_member(Metric_flat, fmet, unique);
-    ptr_data_member(System_of_eqs, syst, unique);
-    ptr_data_member(cfgen_t, cfields, unique);
-    ptr_data_member(cfary_t, coord_vectors, unique);
-
-    // Sequence containers
+    /// Mass and spin sequence (or fixing values) of the star.
     ptr_data_member(ns_sequence const, seq, unique);
-    ptr_data_member(Parameter_sequence<BCO_PARAMS>, resolution, unique);
 
-    // Variable fields - i.e. Solution
+    // Solution
     ptr_data_member(Scalar, conformal_factor, unique);
     ptr_data_member(Scalar, lapse, unique);
     ptr_data_member(Vector, shift, unique);
     ptr_data_member(Scalar, logh, unique);
+    /// Angular velocity field (differential rotation only).
     ptr_data_member(Scalar, diff_omega, unique);
 
-    virtual ~NS_XCTS_BASE() { bconfig.release(); };
-
-    NS_XCTS_BASE();
-    NS_XCTS_BASE(base_config_t* config_,
-                 ns_sequence const& seq_,
-                 Parameter_sequence<BCO_PARAMS> const& res_,
-                 std::string outputdir_,
-                 int const rank_ = 0);
-    virtual void save_to_file() const;
-    bool increment_resolution();
-    bool increment_seq();
-    int do_newton();
-    void regrid();
-
-    virtual std::string converged_filename(const std::string stage) const = 0;
-
    protected:
-    virtual void load_solution_from_file();
-    void initialize_support_containers();
-    virtual void reset_all_ptrs();
-    virtual void update_config_quantities() = 0;
-    virtual void print_diagnostics(const int ite, const double conv) const = 0;
+    /// Last domain holding matter; its outer boundary is the stellar surface.
+    static constexpr int surface_dom = 1;
+
+    /// Global quantities of the current system.
+    struct Diagnostics {
+        double Mb;       ///< baryonic mass
+        double Madm;     ///< ADM mass
+        double Madm_ql;  ///< ADM mass from the radial derivative of P
+        double Mk;       ///< Komar mass
+        double rmin;     ///< smallest coordinate radius of the surface
+        double rmax;     ///< largest coordinate radius of the surface
+    };
+
+    /// Diagnostics of the current system (after setup_syst).
+    [[nodiscard]] Diagnostics diagnostics() const;
+
+    /// ADM angular momentum of the current system (rotating stages, after
+    /// setup_syst).
+    [[nodiscard]] double adm_angular_momentum() const;
+
+    /**
+     * @brief Print the diagnostics common to every stage.
+     * @param ite Newton iteration
+     * @param conv error of the iteration
+     * @param d diagnostics of the current system
+     */
+    void print_common_diagnostics(int const ite,
+                                  double const conv,
+                                  Diagnostics const& d) const;
+
+    /// Matter fields in file order: log-enthalpy, then the angular velocity
+    /// field if any.
+    [[nodiscard]] std::vector<Scalar const*> matter_fields() const;
+
+    /// Every solution field in file order: refinement_fields, then the
+    /// angular velocity field if any.
+    [[nodiscard]] std::vector<Scalar const*> solution_fields() const;
+
+    /**
+     * @param config_ config of the solution (owned by the caller)
+     * @param seq_ mass and spin sequence
+     * @param res_ resolution sequence
+     * @param outputdir_ output directory
+     * @param rank_ MPI rank
+     */
+    NS_XCTS_base(base_config_t* config_,
+                 ns_sequence const& seq_,
+                 res_t const& res_,
+                 std::string const& outputdir_,
+                 int const rank_);
+
+    void save_solution_to_file() const override;
+    /// @throws std::runtime_error if the solution file cannot be opened
+    void load_solution_from_file() override;
+    void initialize_support_containers() override;
+    void write_uniform_regrid(base_config_t& target) const override;
+
+    /// EOS of the stage (eos_density_pressure<eos_t>) for the sampled
+    /// constraints.
+    [[nodiscard]] virtual eos_function_t constraint_eos_function() const = 0;
 
    public:
-    /**
-   * @brief Consistent interface for writing a checkpoint
-   *
-   * @param termination_chkpt Toggle writing to stdout for termination
-   */
-    void checkpoint(bool termination_chkpt = false) const {
-        // Backup activated stages
-        auto const final_stages{bconfig->return_stages()};
-
-        // Clear stages and only set the current stage as active
-        auto& stages = bconfig->return_stages();
-        stages.fill(false);
-        stages[this->solver_stage] = true;
-
-        // Save to file
-        save_to_file();
-
-        // Reset to original stages
-        stages = final_stages;
-
-        if (termination_chkpt) {
-            std::stringstream ss;
-            ss << "***Writing early termination chkpt "
-               << bconfig->config_filename() << "***\n";
-            throw std::runtime_error(ss.str().c_str());
-        }
+    /// Members a revert needs (Solution_snapshot).
+    static constexpr auto snapshot_members() {
+        return std::make_tuple(&NS_XCTS_base::space,
+                               &NS_XCTS_base::bconfig,
+                               &NS_XCTS_base::conformal_factor,
+                               &NS_XCTS_base::lapse,
+                               &NS_XCTS_base::shift,
+                               &NS_XCTS_base::logh,
+                               &NS_XCTS_base::diff_omega);
     }
 
-    /**
-   * @brief Branch for handling finding a previous solution
-   *
-   * @return bool
-   */
-    template <class... idx_t>
-    bool solution_exists(idx_t... bco) {
-        bool exists = false;
-        std::string prev_name{converged_filename(stagename)};
-        std::string prev_abs{bconfig->config_outputdir() + prev_name};
+    void reset_all_ptrs() override;
+    bool increment_resolution() override;
+    /// Step the sequence parameter (last stage only).
+    /// @return whether there is another element
+    bool increment_seq();
+    /// @throws std::invalid_argument if BCO_RES is not admissible for FFTW3
+    void regrid() override;
 
-        const std::string home_kadath{std::getenv("HOME_KADATH")};
-        std::string central_abs{home_kadath + "/COs/" + prev_name};
+    // Solution-driven refinement (refinement::refine_solution)
+    /// Layout of the space; the stellar surface radius is its maximum.
+    [[nodiscard]] refinement::Spherical_layout layout_of_space() const override;
 
-        auto check_and_update_config = [&](auto p) {
-            exists = true;
-            base_config_t old_solution(p + ".info");
-            if (bconfig->set(BCO_PARAMS::NSHELLS, bco...) !=
-                old_solution.set(BCO_PARAMS::NSHELLS, bco...))
-                return false;
-
-            // make sure we copy stages, controls, and settings over
-            for (auto idx = 0; idx < STAGES::NUM_STAGES; ++idx)
-                old_solution.set_stage(idx) = bconfig->set_stage(idx);
-            for (auto idx : CONTROLS_ARY)
-                old_solution.control(idx) = bconfig->control(idx);
-            for (auto idx = 0; idx < SEQ_SETTINGS::NUM_SEQ_SETTINGS; ++idx)
-                old_solution.seq_setting(idx) = bconfig->seq_setting(idx);
-
-            auto& stages = bconfig->return_stages();
-            auto [last_stage_name, last_stage_idx] =
-                get_last_enabled(MSTAGE, stages);
-            if (solver_stage != last_stage_idx)
-                // Deactivate current stage since we found solution
-                old_solution.set_stage(solver_stage) = false;
-            *bconfig = old_solution;
-            return exists;
-        };
-
-        /// Check based on current output directory
-        if (fs::exists(prev_abs + ".info") && fs::exists(prev_abs + ".dat")) {
-            exists = check_and_update_config(prev_abs);
-        }
-        /// Check based on global output directory
-        else if (bconfig->control(SAVE_COS) &&
-                 fs::exists(central_abs + ".info") &&
-                 fs::exists(central_abs + ".dat")) {
-            exists = check_and_update_config(central_abs);
-        }
-
-        return exists;
+    /// All domains are measured; shells from the inner adapted one on may
+    /// be split; the nucleus keeps the adapted pair's angular orders.
+    [[nodiscard]] refinement::Spherical_domains refinement_domains()
+        const override {
+        return {0, 2, -1, true};
     }
 
-    void reload() {
-        reset_all_ptrs();
-        load_solution_from_file();
-        initialize_support_containers();
+    /// Conformal factor, lapse, shift components and log-enthalpy (the
+    /// matter field is measured too: an unresolved surface region would
+    /// otherwise feed Gibbs oscillations into the solution).
+    [[nodiscard]] std::vector<Scalar const*> refinement_fields() const override;
+
+    /// Scale group of each refinement field: the shift components share one.
+    [[nodiscard]] std::vector<int> refinement_scale_groups() const override {
+        return {0, 1, 2, 2, 2, 3};
     }
+
+    /// The new adapted pair follows the current stellar surface.
+    void write_layout_solution(
+        base_config_t& target,
+        refinement::Spherical_layout const& layout) const override;
+
+    /// Matter of the sampled constraints: star domains 0 and 1, 4 pi G, the
+    /// stage's EOS, no rotation (NOROT_BC), uniform Omega or the
+    /// differential-rotation field.
+    [[nodiscard]] refinement::Constraint_matter constraint_matter()
+        const override;
+
+    /// Global quantities of the current system (after setup_syst).
+    [[nodiscard]] std::vector<std::pair<std::string, double>>
+    refinement_globals() const override;
 };
 
+/**
+ * @brief NOROT_BC stage: static, non-rotating star (TOV in XCTS form), mass
+ * fixed by the sequence's mass parameter.
+ * @tparam eos_t EOS type
+ */
 template <class eos_t>
-struct NS_XCTS_NOROT : NS_XCTS_BASE {
-   private:
-    void print_diagnostics(const int ite, const double conv) const override;
-    void update_config_quantities() override;
-
-   public:
-    void syst_init();
-    void setup_syst();
-    std::string converged_filename(const std::string stage) const override;
-
-    NS_XCTS_NOROT() = default;
-    NS_XCTS_NOROT(std::string filename);
+struct NS_XCTS_NOROT : NS_XCTS_base {
+    /**
+     * @brief Load the solution of `config_`.
+     * @param config_ config of the solution (owned by the caller)
+     * @param seq_ mass sequence
+     * @param res_ resolution sequence
+     * @param outputdir_ output directory
+     * @param rank_ MPI rank
+     * @throws std::runtime_error if the solution file cannot be opened
+     */
     NS_XCTS_NOROT(base_config_t* config_,
                   ns_sequence const& seq_,
-                  Parameter_sequence<BCO_PARAMS> const& res_,
-                  std::string outputdir_,
-                  int const rank_ = 0);
-};
+                  res_t const& res_,
+                  std::string const& outputdir_,
+                  int const rank_);
 
-template <class eos_t>
-struct NS_XCTS_UNIFORM_ROT : NS_XCTS_BASE {
-   private:
+    void syst_init() override;
+    void setup_syst() override;
+    /// `NS_NOROT_BC.<eos>.<mass key>.<mass>.0.s<NSHELLS>.r<BCO_RES>`
+    std::string converged_filename(const std::string stage) const override;
+
+   protected:
     void print_diagnostics(const int ite, const double conv) const override;
     void update_config_quantities() override;
-    void initialize_spinup();
-    ptr_data_member(Parameter_sequence<BCO_PARAMS>, spinup, unique);
+
+    [[nodiscard]] eos_function_t constraint_eos_function() const override {
+        return &eos_density_pressure<eos_t>;
+    }
+};
+
+/**
+ * @brief UNIFORM_ROT stage: uniformly rotating star, mass and spin fixed by
+ * the sequence; a star without rotation is spun up in steps.
+ * @tparam eos_t EOS type
+ */
+template <class eos_t>
+struct NS_XCTS_UNIFORM_ROT : NS_XCTS_base {
+    /// Spin-up sequence (null if none is needed).
+    ptr_data_member(Parameter_sequence<FUKA_Config::BCO_PARAMS>,
+                    spinup,
+                    unique);
 
    public:
-    void syst_init();
-    void setup_syst();
-    bool increment_spin();
-    std::string converged_filename(const std::string stage) const;
-
-    NS_XCTS_UNIFORM_ROT() = default;
+    /**
+     * @brief Load the solution of `config_` and set up the spin-up.
+     * @param config_ config of the solution (owned by the caller)
+     * @param seq_ mass and spin sequence
+     * @param res_ resolution sequence
+     * @param outputdir_ output directory
+     * @param rank_ MPI rank
+     * @throws std::runtime_error if the solution file cannot be opened
+     */
     NS_XCTS_UNIFORM_ROT(base_config_t* config_,
                         ns_sequence const& seq_,
-                        Parameter_sequence<BCO_PARAMS> const& res_,
-                        std::string outputdir_,
-                        int const rank_ = 0);
-};
+                        res_t const& res_,
+                        std::string const& outputdir_,
+                        int const rank_);
 
-template <class eos_t>
-struct NS_XCTS_DIFF_ROT : NS_XCTS_BASE {
-   private:
+    void syst_init() override;
+    void setup_syst() override;
+    /// Step the spin-up. @return whether there is another step
+    bool increment_spin();
+    /// `NS_UNIFORM_ROT.<eos>.<mass key>.<mass>.<spin key>.<spin>.
+    /// s<NSHELLS>.r<BCO_RES>`
+    std::string converged_filename(const std::string stage) const override;
+
+   protected:
     void print_diagnostics(const int ite, const double conv) const override;
     void update_config_quantities() override;
-    void initialize_spinup();
-    void initialize_diffrot_params();
 
-    /// Variables needed for DIFFROT solver
-    using diffparams_t = std::array<double, DIFFROT_PARAMS::NUM_DIFFROT_PARAMS>;
+    [[nodiscard]] eos_function_t constraint_eos_function() const override {
+        return &eos_density_pressure<eos_t>;
+    }
+
+   private:
+    void initialize_spinup();
+};
+
+/**
+ * @brief DIFF_ROT stage: differentially rotating star (KEH law, A / R_eq and
+ * R_pole / R_eq fixed), mass fixed by the sequence.
+ * @tparam eos_t EOS type
+ */
+template <class eos_t>
+struct NS_XCTS_DIFF_ROT : NS_XCTS_base {
+    using diffparams_t =
+        std::array<double, FUKA_Config::DIFFROT_PARAMS::NUM_DIFFROT_PARAMS>;
+    /// Differential rotation parameters of the config.
     internal_variable(diffparams_t, diffrot_params);
-    ptr_data_member(Parameter_sequence<DIFFROT_PARAMS>, spinup, unique);
+    /// Constant field 1 (support of the KEH equations).
     ptr_data_member(Kadath::Scalar, ones, unique);
+    /// Collocation point (0, 0, 0) of the nucleus: the centre of the star.
     ptr_data_member(Kadath::Index, pos_origin, unique);
+    /// Collocation point on the stellar surface at the equator.
     ptr_data_member(Kadath::Index, pos_eq, unique);
+    /// Collocation point on the stellar surface at the pole.
     ptr_data_member(Kadath::Index, pos_pole, unique);
+    /// KEH parameter A (A / R_eq times the equatorial radius).
     internal_variable(double, diffA);
-    internal_variable(double, axis_ratio);
+    /// Rotation law (lower case).
     internal_variable(std::string, law);
 
    public:
-    void syst_init();
-    void setup_syst();
-    bool increment_spin();
-    std::string converged_filename(const std::string stage) const;
-
-    NS_XCTS_DIFF_ROT() = default;
+    /**
+     * @brief Load the solution of `config_`.
+     * @param config_ config of the solution (owned by the caller)
+     * @param seq_ mass sequence
+     * @param res_ resolution sequence
+     * @param outputdir_ output directory
+     * @param rank_ MPI rank
+     * @throws std::runtime_error if the solution file cannot be opened
+     */
     NS_XCTS_DIFF_ROT(base_config_t* config_,
                      ns_sequence const& seq_,
-                     Parameter_sequence<BCO_PARAMS> const& res_,
-                     std::string outputdir_,
-                     int const rank_ = 0);
+                     res_t const& res_,
+                     std::string const& outputdir_,
+                     int const rank_);
 
+    void syst_init() override;
+    void setup_syst() override;
+    /// `NS_DIFF_ROT.<eos>.<law>.<mass key>.<mass>[.Ar.<A ratio>.Rr.<R
+    /// ratio>].s<NSHELLS>.r<BCO_RES>`
+    std::string converged_filename(const std::string stage) const override;
     void reset_all_ptrs() override;
+
+   protected:
+    void initialize_support_containers() override;
+    void print_diagnostics(const int ite, const double conv) const override;
+    void update_config_quantities() override;
+
+    [[nodiscard]] eos_function_t constraint_eos_function() const override {
+        return &eos_density_pressure<eos_t>;
+    }
+
+   private:
+    void initialize_diffrot_params();
 };
 
 /** @}*/
-};  // namespace Kadath::FUKA_Solvers
+}  // namespace Kadath::FUKA_Solvers
 
-#include "NS_XCTS_BASE.cpp"
-#include "NS_XCTS_DIFF_ROT.cpp"
-#include "NS_XCTS_NOROT.cpp"
-#include "NS_XCTS_UNIFORM_ROT.cpp"
+#include "NS_XCTS_imp.cpp"
+#include "stages/NS_XCTS_DIFF_ROT.cpp"
+#include "stages/NS_XCTS_NOROT.cpp"
+#include "stages/NS_XCTS_UNIFORM_ROT.cpp"
+#include "utilities/NS_XCTS_refinement.cpp"
+#include "utilities/NS_XCTS_regrid.cpp"

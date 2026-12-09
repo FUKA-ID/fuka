@@ -1,23 +1,13 @@
-/*
- * Copyright 2022
+/**
+ * @file FUKA_Solver_base.hpp
+ * @author Samuel Tootle (sdtootle@gmail.com)
+ * @brief Interface every FUKA solver implements: I/O, system set-up, Newton
+ * iterations, resolution steps.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2022, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
 #include <cstdlib>
@@ -34,10 +24,10 @@
 #include "kadath_adapted.hpp"
 #include "name_tools.hpp"
 
-#include "FUKA_Solvers/utilities/config_utils.hpp"
-#include "FUKA_Solvers/utilities/solver_utilities.hpp"
+#include "FUKA_Solvers/utilities/config/config_utils.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 
-#include "Solvers/sequences/parameter_sequence.hpp"
+#include "FUKA_Solvers/utilities/sequences/parameter_sequence.hpp"
 
 #if defined __cpp_lib_filesystem && __cpp_lib_filesystem < 201703L
 #include <experimental/filesystem>
@@ -55,9 +45,10 @@ namespace fs = std::filesystem;
 
 namespace Kadath::FUKA_Solvers {
 
-using namespace ::Kadath::FUKA_Config;
-using namespace ::Kadath::FUKA_Config_Utils;
-
+/**
+ * @brief Interface of every FUKA solver: solution I/O, resolution steps and
+ * regrid, and the system of equations of the current stage.
+ */
 struct FUKA_Solver_base {
    protected:
     internal_variable(int, rank)
@@ -66,18 +57,19 @@ struct FUKA_Solver_base {
     internal_variable(int, last_stage_idx)
     internal_variable(std::string, outputdir)
     internal_variable(std::string, stagename)
-    internal_variable(STAGES, solver_stage);
+    internal_variable(FUKA_Config::STAGES, solver_stage);
 
     virtual ~FUKA_Solver_base() = default;
 
+   protected:
     FUKA_Solver_base()
         : rank(0),
           verbosity(0),
           ndom(-1),
-          last_stage_idx(STAGES::NUM_STAGES),
-          solver_stage(STAGES::NUM_STAGES),
+          last_stage_idx(FUKA_Config::STAGES::NUM_STAGES),
+          solver_stage(FUKA_Config::STAGES::NUM_STAGES),
           outputdir("./"),
-          stagename("") {};
+          stagename("") {}
 
     FUKA_Solver_base(int const rank_,
                      int const verbosity_,
@@ -89,35 +81,47 @@ struct FUKA_Solver_base {
           verbosity(verbosity_),
           ndom(ndom_),
           last_stage_idx(last_stage_idx_),
-          solver_stage(STAGES::NUM_STAGES),
+          solver_stage(FUKA_Config::STAGES::NUM_STAGES),
           outputdir(outputdir_),
-          stagename(stagename_) {};
+          stagename(stagename_) {}
 
-   protected:
-    // I/O Methods
+    // I/O
     virtual std::string converged_filename(const std::string stage) const = 0;
     virtual void save_solution_to_file() const = 0;
     virtual void load_solution_from_file() = 0;
     virtual void initialize_support_containers() = 0;
     virtual void update_config_quantities() = 0;
-    virtual void print_diagnostics(const int ite, const double conv) = 0;
+    virtual void print_diagnostics(const int ite, const double conv) const = 0;
 
    public:
+    /// Release the system, the support containers, the solution fields and
+    /// then the space, in this order: Kadath fields read their domains when
+    /// they are destroyed (Solution_snapshot::restore relies on it).
     virtual void reset_all_ptrs() = 0;
 
-    // Regrid methodss
+    // resolution steps
     virtual bool increment_resolution() = 0;
     virtual void regrid() = 0;
 
-    // Solver methods
+    /**
+     * @brief Lower the config's resolution to the largest one every measured
+     * domain of the loaded space has, if the config asks for more: the solve
+     * and its file name then describe the space, and resolution steps reach
+     * the config's value. Default: nothing.
+     */
+    virtual void match_resolution_to_space() {}
+
+    // system of equations
     virtual void syst_init() = 0;
-    virtual int do_newton() = 0;
+    virtual void setup_syst() = 0;
+    virtual void do_newton() = 0;
 
    protected:
     void reload() {
         reset_all_ptrs();
         load_solution_from_file();
         initialize_support_containers();
+        match_resolution_to_space();
     }
 };
 
