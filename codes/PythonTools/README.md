@@ -76,8 +76,8 @@ the Python readers for each ID type. Besides the fields, each reader's `vars` ho
 or an exporter-only library (`-DKADATH_EXPORTER_ONLY=ON`, see the installation guide).
 2. For help using `plot_fukaid_1D.py` or `plot_fukaid_2D.py`, simply run these scripts with `--help`
 Simple examples of both:
-    * ```./plot_fukaid_1D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.r09.dat --vars cPsi --extent -3 3 --log```
-    * ```./plot_fukaid_2D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.r09.dat --vars cPsi --extent -3 3 -3 3 --log```
+    * ```./plot_fukaid_1D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.s0.r09.dat --vars cPsi --extent -3 3 --log```
+    * ```./plot_fukaid_2D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.s0.r09.dat --vars cPsi --extent -3 3 -3 3 --log```
 
 <b>
 Notes:

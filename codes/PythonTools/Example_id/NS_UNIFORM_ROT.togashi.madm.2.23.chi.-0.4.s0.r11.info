@@ -2,23 +2,21 @@ ns
 {
     chi -0.40000000000000002
     dim 3
-    hc 3.6052225465718752
+    hc 1.7289403671620418
     madm 2.23
-    mb 2.6394069397226598
+    mb 2.655399815462884
     n_inner_shells 0
-    nc 0.0040273385156176485
+    nc 0.0021948982109258599
     nshells 0
-    omega -0.04121661134642738
+    omega -0.031834285045188031
     ql_madm 2.23
     qpig 12.566370614359172
     res 11
-    rin 1.7476839407951581
-    rmid 3.5033951218010086
-    rout 5.8819625108002622
+    rin 2.3144724778763193
+    rmid 4.6178650641154126
+    rout 8.6021919132235336
     eosfile togashi.lorene
     eostype Cold_Table
-    h_cut 0
-    interpolation_pts 2000
 }
 fields
 {
@@ -39,6 +37,7 @@ sequence_controls
     corot_binary off
     fixed_lapse off
     refine on
+    refined_layout on
     resolve off
     sequences off
     use_iso_solver off
@@ -46,14 +45,14 @@ sequence_controls
 }
 sequence_settings
 {
-    initial_resolution 11
+    initial_resolution 9
     solver_max_iterations 20
     solver_precision 1e-08
 }
 metadata
 {
-    build_date 2026-12-06T16:28:34Z
-    fuka_version v2.5.0
-    git_describe v2.4.4-126-g385328e
-    git_hash 385328e
+    build_date 2026-12-09T14:53:35Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
 }

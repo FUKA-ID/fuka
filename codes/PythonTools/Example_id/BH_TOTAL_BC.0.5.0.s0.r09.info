@@ -2,15 +2,15 @@ bh
 {
     chi 0
     dim 3
-    fixed_lapse 0.4342585459154254
+    fixed_lapse 0.43425854591532481
     mch 0.5
     mirr 0.5
     nshells 1
-    omega -4.2854366324800721e-17
+    omega -4.9001211578607466e-17
     qpig 12.566370614359172
     res 9
-    rin 0.20811654526534851
-    rmid 0.42974988525441049
+    rin 0.20811654526534862
+    rmid 0.4297498852544156
     rout 1.6649323621227885
     velx 0
     vely 0
@@ -23,6 +23,7 @@ fields
 }
 stages
 {
+    linboost off
     total_bc on
 }
 sequence_controls
@@ -32,8 +33,9 @@ sequence_controls
     corot_binary off
     fixed_lapse off
     refine on
+    refined_layout on
     resolve off
-    sequences off
+    sequences on
     use_iso_solver off
     use_pn off
 }
@@ -45,8 +47,8 @@ sequence_settings
 }
 metadata
 {
-    build_date 2026-12-06T16:28:07Z
-    fuka_version v2.5.0
-    git_describe v2.4.4-126-g385328e
-    git_hash 385328e
+    build_date 2026-12-09T14:53:10Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
 }

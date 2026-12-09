@@ -1,10 +1,9 @@
 binary
 {
-    com -6.1230937759534065e-13
-    comy 6.25127828291611e-13
+    com 2.2622555790171224e-13
+    comy 3.5995933571333575e-14
     distance 10
-    ecc_omega 0.02799495935918607
-    global_omega 0.027779400040219473
+    global_omega 0.027853058784980757
     outer_shells 0
     q 1
     qpig 12.566370614359172
@@ -15,16 +14,16 @@ binary
         chi 0
         decay_limit 5
         dim 3
-        fixed_lapse 0.43493600011645822
+        fixed_lapse 0.43425854591510377
         mch 0.5
         mirr 0.5
-        nshells 1
-        omega 0.025229765221620442
+        nshells 0
+        omega 0.025297898006423451
         qpig 12.566370614359172
         res 9
-        rin 0.21488493991884411
-        rmid 0.4065296854593699
-        rout 1.390764545836674
+        rin 0.21487494262719178
+        rmid 0.42974988525438407
+        rout 1.9531665901695896
         velx 0
         vely 0
     }
@@ -33,16 +32,16 @@ binary
         chi 0
         decay_limit 5
         dim 3
-        fixed_lapse 0.43493600011645822
+        fixed_lapse 0.43425854591510377
         mch 0.5
         mirr 0.5
-        nshells 1
-        omega 0.025229765221622225
+        nshells 0
+        omega 0.025297898006423118
         qpig 12.566370614359172
         res 9
-        rin 0.21488493991884411
-        rmid 0.4065296854593598
-        rout 1.390764545836674
+        rin 0.21487494262719178
+        rmid 0.42974988525438407
+        rout 1.9531665901695896
         velx 0
         vely 0
     }
@@ -65,8 +64,9 @@ sequence_controls
     corot_binary off
     fixed_lapse off
     refine on
+    refined_layout off
     resolve off
-    sequences off
+    sequences on
     use_iso_solver off
     use_pn off
 }
@@ -78,8 +78,8 @@ sequence_settings
 }
 metadata
 {
-    build_date 2026-12-06T16:30:17Z
-    fuka_version v2.5.0
-    git_describe v2.4.4-126-g385328e
-    git_hash 385328e
+    build_date 2026-12-09T14:55:28Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
 }

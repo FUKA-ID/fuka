@@ -1,13 +1,13 @@
 binary
 {
-    adot -3.7207424887662798e-05
-    com -6.0803947743305171
-    comy -0.030754413683765167
+    adot -3.7207424887662663e-05
+    com -6.0672537716860653
+    comy -0.08709299003343321
     distance 35
-    ecc_omega 0.0080709091812456585
-    global_omega 0.0080709091812456585
+    ecc_omega 0.0080709069924690905
+    global_omega 0.0080709069924690905
     outer_shells 0
-    q 0.48760330578512395
+    q 0.48760330578512184
     qpig 12.566370614359172
     res 11
     rext 70
@@ -16,41 +16,37 @@ binary
         chi 0.59999999999999998
         decay_limit 17.5
         dim 3
-        fixed_r 7.234671891427344
-        hc 1.1650803776554206
-        madm 1.1799999999999999
-        mb 1.2680052468672516
+        hc 1.1664374582195225
+        madm 1.1799999999999948
+        mb 1.2707154064701662
         n_inner_shells 0
-        nc 0.0011111037363776401
+        nc 0.0011154167145829039
         nshells 0
-        omega 0.029923521887005488
-        ql_madm 1.1552771617830253
+        omega 0.02987877689497687
+        ql_madm 1.1572534101124738
         qpig 12.566370614359172
-        res 11
-        rin 2.6475547527200192
-        rmid 7.7931128829970877
-        rout 10.983378329737848
+        res 9
+        rin 2.874020174080921
+        rmid 7.7764299538491297
+        rout 11.167088455966958
         eosfile togashi.lorene
         eostype Cold_Table
-        h_cut 0
-        interpolation_pts 2000
     }
     bh2
     {
         chi 0.52000000000000002
         decay_limit 17.5
         dim 3
-        fixed_lapse 0.40930094590637323
-        fixed_r 1.7945596500807075
+        fixed_lapse 0.40826791053757477
         mch 2.4199999999999999
         mirr 2.3301007795818287
-        nshells 2
-        omega -0.049821635859837288
+        nshells 3
+        omega -0.049818000691903917
         qpig 12.566370614359172
         res 9
-        rin 0.94415894790512211
-        rmid 1.7960627605739277
-        rout 10.983378329737846
+        rin 0.97874315114479371
+        rmid 1.7960178006597798
+        rout 11.167088455966958
         velx 0
         vely 0
     }
@@ -75,6 +71,7 @@ sequence_controls
     corot_binary off
     fixed_lapse off
     refine on
+    refined_layout on
     resolve off
     sequences off
     use_iso_solver off
@@ -82,14 +79,14 @@ sequence_controls
 }
 sequence_settings
 {
-    initial_resolution 11
+    initial_resolution 9
     solver_max_iterations 15
     solver_precision 1e-08
 }
 metadata
 {
-    build_date 2026-12-07T00:46:09Z
-    fuka_version v2.5.0
-    git_describe v2.4.4-135-g234fe5f
-    git_hash 234fe5f
+    build_date 2026-12-09T14:57:01Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
 }

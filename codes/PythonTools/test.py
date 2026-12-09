@@ -27,18 +27,18 @@ def test_bbh():
 def test_bh():
   from fukaID_readers.bh import bh_reader
 
-  bh = bh_reader('Example_id/BH_TOTAL_BC.0.5.0.r09.dat')
+  bh = bh_reader('Example_id/BH_TOTAL_BC.0.5.0.s0.r09.dat')
   return bh
 
 def test_ns():
   from fukaID_readers.ns import ns_reader
 
-  ns = ns_reader('Example_id/NS_UNIFORM_ROT.togashi.madm.2.23.chi.-0.4.r11.dat')
+  ns = ns_reader('Example_id/NS_UNIFORM_ROT.togashi.madm.2.23.chi.-0.4.s0.r11.dat')
   return ns
 
 def test_ns_iso_diffrot():
-  return get_reader('Example_id/NS_ISO_DIFF_ROT.dd2.keh.madm.2.2.Ar.1.Rr.0.25.0.0566034.r13.dat',
+  return get_reader('Example_id/NS_ISO_DIFF_ROT.dd2.keh.madm.2.2.Ar.1.Rr.0.25.0.0566034.s0.r13.dat',
                     ns_iso_diffrot=True)
 
 def test_ns_diffrot():
-  return get_reader('Example_id/NS_DIFF_ROT.dd2.keh.madm.2.2.Ar.1.Rr.0.25.r13.dat', ns_diffrot=True)
+  return get_reader('Example_id/NS_DIFF_ROT.dd2.keh.madm.2.2.Ar.1.Rr.0.25.s0.r13.dat', ns_diffrot=True)

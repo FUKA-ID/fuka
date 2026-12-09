@@ -1,62 +1,55 @@
 binary
 {
-    com -7.4248024243377163e-11
-    comy -5.9959319116463155e-12
+    com -2.5241399785223018e-11
+    comy -2.4957234791420816e-11
     distance 30.600000000000001
-    ecc_omega 0.0088417669730990172
-    global_omega 0.0087736602296433677
+    global_omega 0.0087778598122770033
     outer_shells 1
     q 1
     qpig 12.566370614359172
     res 9
-    rext 61.199999999999989
+    rext 61.200000000000003
     ns1
     {
         chi 0
         decay_limit 15.300000000000001
         dim 3
-        fixed_r 5.9622020191139562
-        hc 1.2593722431126357
-        madm 1.3999999999999999
-        mb 1.5535246159351981
+        hc 1.2595205096232953
+        madm 1.4000000000002326
+        mb 1.5549587688620221
         n_inner_shells 0
-        nc 1.6681082754607759e-15
+        nc 0.0013716448995505822
         nshells 0
-        omega 3.6092486387692769e-05
-        ql_madm 1.3783586000602197
+        omega 3.6673782273563505e-05
+        ql_madm 1.4000000000002326
         qpig 12.566370614359172
-        res 13
-        rin 2.9811010095569781
-        rmid 6.1268937213938237
-        rout 9.1846928481176633
+        res 9
+        rin 3.1650359457572677
+        rmid 6.3300718916578003
+        rout 9.3200479277718671
         eosfile togashi.lorene
         eostype Cold_Table
-        h_cut 0
-        interpolation_pts 2000
     }
     ns2
     {
         chi 0
         decay_limit 15.300000000000001
         dim 3
-        fixed_r 5.9622020191280747
-        hc 1.259372243112667
-        madm 1.3999999999999999
-        mb 1.5535246159351981
+        hc 1.2595205096232596
+        madm 1.4000000000002326
+        mb 1.5549587688620221
         n_inner_shells 0
-        nc 1.6681082754607759e-15
+        nc 0.0013716448995505822
         nshells 0
-        omega 3.609248641833775e-05
-        ql_madm 1.3783586000598624
+        omega 3.6673782275727641e-05
+        ql_madm 1.4000000000002326
         qpig 12.566370614359172
-        res 13
-        rin 2.9811010095640373
-        rmid 6.1268937213900418
-        rout 9.1846928481176633
+        res 9
+        rin 3.1650359457572677
+        rmid 6.3300718916578003
+        rout 9.3200479277718671
         eosfile togashi.lorene
         eostype Cold_Table
-        h_cut 0
-        interpolation_pts 2000
     }
 }
 fields
@@ -80,8 +73,9 @@ sequence_controls
     corot_binary off
     fixed_lapse off
     refine on
+    refined_layout off
     resolve off
-    sequences off
+    sequences on
     use_iso_solver off
     use_pn off
 }
@@ -93,8 +87,8 @@ sequence_settings
 }
 metadata
 {
-    build_date 2026-12-07T00:45:07Z
-    fuka_version v2.5.0
-    git_describe v2.4.4-135-g234fe5f
-    git_hash 234fe5f
+    build_date 2026-12-09T14:56:04Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
 }
