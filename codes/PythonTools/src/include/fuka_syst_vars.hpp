@@ -1,5 +1,7 @@
 #pragma once
-#include "Solvers/fuka_syst/fuka_syst_tools.hpp"
+#include <boost/python.hpp>
+
+#include "FUKA_Solvers/utilities/fuka_syst/fuka_syst_tools.hpp"
 
 namespace Kadath {
 namespace FUKA_Syst_tools {
@@ -98,9 +100,10 @@ void syst_vars_BH(dict_t& vars,
     vars[std::string{iden + "Chi"}.c_str()] = Chi;
 }
 
+/// vars["domain_resolutions"]: the spectral orders of every domain, [[N_r,
+/// N_theta, N_phi], ...] (refined layouts differ per domain).
 template <class space_t, class dict_t>
 void syst_add_resolution_list(space_t& space, dict_t& vars) {
-#include <boost/python.hpp>
     boost::python::list all_res;
     auto ndom = space.get_nbr_domains();
     for (auto d = 0; d < ndom; ++d) {

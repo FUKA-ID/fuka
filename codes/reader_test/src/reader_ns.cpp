@@ -21,7 +21,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 #include "Configurator/config_bco.hpp"
-#include "Solvers/ns_3d_xcts/ns_exporter.hpp"
+#include "FUKA_Solvers/NS_XCTS/utilities/NS_XCTS_exporter.hpp"
 #include "kadath_adapted.hpp"
 
 #include "./reader_test_tools.hpp"
@@ -42,31 +42,31 @@ constexpr double dx = range / Npts;
 
 int main(int argc, char** argv) {
 
-  // expecting a configuration file on execution
-  if (argc < 2) {
-    std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
-    std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
-    std::_Exit(EXIT_FAILURE);
-  }
+    // expecting a configuration file on execution
+    if (argc < 2) {
+        std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
+        std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
+        std::_Exit(EXIT_FAILURE);
+    }
 
-  std::string ifilename{argv[1]};
+    std::string ifilename{argv[1]};
 
-  // ID Coords
-  std::vector<double> xx(Npts);
-  std::vector<double> yy(Npts);
-  std::vector<double> zz(Npts);
+    // ID Coords
+    std::vector<double> xx(Npts);
+    std::vector<double> yy(Npts);
+    std::vector<double> zz(Npts);
 
 #pragma omp parallel for
-  for (auto i = 0; i < Npts; ++i) {
-    xx[i] += i * dx;
-    yy[i] += i * dx;
-    zz[i] += i * dx;
-  }
-  // END ID Coords
+    for (auto i = 0; i < Npts; ++i) {
+        xx[i] += i * dx;
+        yy[i] += i * dx;
+        zz[i] += i * dx;
+    }
+    // END ID Coords
 
-  config_t bconfig(ifilename);
-  reader_t input_reader(ifilename);
-  interp_data(input_reader, xx, yy, zz);
+    config_t bconfig(ifilename);
+    reader_t input_reader(ifilename);
+    interp_data(input_reader, xx, yy, zz);
 
-  return EXIT_SUCCESS;
+    return EXIT_SUCCESS;
 }

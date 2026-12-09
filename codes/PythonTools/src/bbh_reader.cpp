@@ -22,12 +22,16 @@
  */
 #include <string>
 #include "Configurator/config_binary.hpp"
-#include "Solvers/bbh_xcts/bbh_exporter.hpp"
+#include "FUKA_Solvers/BBH_XCTS/utilities/BBH_XCTS_exporter.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "include/fuka_py.hpp"
 #include "kadath_bin_bh.hpp"
 #include "python_reader.hpp"
+
+using namespace Kadath;
+using namespace Kadath::FUKA_Config;
+using namespace Kadath::FUKA_pyTools;
 typedef Kadath::Space_bin_bh space_t;
 
 struct bbh_vars_t : public Kadath::vars_base_t<bbh_vars_t> {};
@@ -134,6 +138,8 @@ class bbh_reader_t : public Kadath::python_reader_t<space_t, bbh_vars_t> {
 
         // Populate vars dictionary
         FUKA_Syst_tools::syst_vars(vars, syst);
+        // spectral orders per domain (refined layouts differ per domain)
+        FUKA_Syst_tools::syst_add_resolution_list(space, vars);
         FUKA_Syst_tools::syst_vars_BH(vars, syst, space.BH1 + 2, "BH1_");
         FUKA_Syst_tools::syst_vars_BH(vars, syst, space.BH2 + 2, "BH2_");
         FUKA_Syst_tools::export_radii(space,
