@@ -3,8 +3,18 @@
 #include <sstream>
 #include <tuple>
 
-namespace Kadath::FUKA {
+// Macros are global whatever the namespace, so they are defined outside it.
+// __FUKA_VERSION__ (e.g. 3.0.0) is for display only: it is no valid expression
+// and cannot be compared in #if.
 #define __FUKA_VERSION__ @PROJECT_VERSION@
+// Integer version parts for preprocessor checks in codes built against FUKA,
+// e.g. `#if defined(FUKA_VERSION_MAJOR) && FUKA_VERSION_MAJOR >= 3`. New in
+// 3.0.0: undefined means an older release.
+#define FUKA_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define FUKA_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define FUKA_VERSION_PATCH @PROJECT_VERSION_PATCH@
+
+namespace Kadath::FUKA {
 static constexpr const char* VERSION      = "v@PROJECT_VERSION@";
 static constexpr const char* GIT_HASH     = "@GIT_HASH@";
 static constexpr const char* GIT_DESCRIBE = "@GIT_DESCRIBE@";
