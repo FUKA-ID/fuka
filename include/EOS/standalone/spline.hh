@@ -1,3 +1,4 @@
+// clang-format off
 /*
  * =====================================================================================
  *
@@ -107,8 +108,8 @@ class cubic_spline_t {
     }
 
     for (int i = 0; i < num_points - 2; i++) {
-      delete A[i];
-      delete LU[i];
+      delete[] A[i];
+      delete[] LU[i];
     }
   }
 

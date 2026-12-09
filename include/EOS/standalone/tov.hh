@@ -18,11 +18,14 @@
  * =====================================================================================
  */
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <sstream>
+#include <stdexcept>
 #include <vector>
 #include "../FUKA_EOS_Wrapper.hh"
 
@@ -494,95 +497,104 @@ class MargheritaTOV {
         baryon_mass = state.back()[MASSB];
     }
 
-    /**
-   * solve_for_MADM
-   *
-   * Root finder that takes an Madm value and desired precision and attempts
-   * to find a solution to the TOV equations for the given Madm and EOS by
-   * varying the central density
-   *
-   * @param M_fin desired final ADM mass
-   * @param rho_max0 initial maximum density to search for MADM
-   * @param rho_min0 initial minimum density to search for MADM
-   * @param eps precision desired for finding ADM mass
-   */
-    inline bool solve_for_MADM(double M_fin,
-                               const double rho_max0 = 1e-2,
-                               const double rho_min0 = 5e-4,
-                               const double eps = 1e-3) {
-        // if M_fin < Mmax let the calling code know in case
-        // the calling code intends to solve a rotating NS with M > Mtov
-        bool use_Mmax = false;
+    /// Mass a root find fixes (solve_for_mass).
+    enum class mass_kind_t { ADM, BARYON };
 
-        // rho to evaluate
-        double rho_eval = 0.;
+    /// ADM or baryon mass of the current solution.
+    [[nodiscard]] double mass_of(mass_kind_t const kind) const {
+        return kind == mass_kind_t::ADM ? mass : baryon_mass;
+    }
+
+    /// Outcome of the mass scan of solve_for_mass.
+    struct mass_scan_t {
+        /// no star of the scan reaches the requested mass: the solver holds
+        /// the last star of the scan, not a solution
+        bool above_maximum{false};
+        /// largest mass (of the requested kind) of the scan
+        double max_mass{0.};
+        /// central density of that star
+        double max_mass_rhoc{0.};
+    };
+
+    /**
+     * @brief Root finder for the central density of the star with a given
+     * ADM or baryon mass. A scan in the central density brackets the first
+     * (stable-branch) star of the mass and continues to the maximum mass,
+     * which it reports; a bisection of the bracket then finds the star.
+     *
+     * @param M_fin requested mass
+     * @param kind ADM or baryon mass
+     * @param rho_max0 largest central density of the scan (capped at the
+     * EOS's largest density, EOS::rho_max: beyond a table the pressure
+     * saturates and the masses are not physical)
+     * @param rho_min0 smallest central density of the scan
+     * @param eps precision of the mass
+     * @return the scan's maximum and whether the mass lies above it (no
+     * solution then)
+     * @throws std::runtime_error if no star of the scan exceeds 1 Msun, or
+     * the bisection does not converge
+     */
+    inline mass_scan_t solve_for_mass(double const M_fin,
+                                      mass_kind_t const kind,
+                                      const double rho_max0 = 1e-2,
+                                      const double rho_min0 = 5e-4,
+                                      const double eps = 1e-3) {
+        mass_scan_t scan{};
 
         // initial bracketing range
-        double rho_min = rho_min0;
-        double rho_max = rho_max0;
+        double rho_min = 0.;
+        double rho_max = 0.;
+        bool bracketed = false;
 
         // deltarho to find bracket around M_fin
-        double delrho = (rho_max - rho_min) / 200.;
+        double const delrho = (rho_max0 - rho_min0) / 200.;
 
-        double maxM = 0.;
-        double maxMrho = 0.;
+        // scan only where the EOS is defined: past the end of a table the
+        // TOV masses rise again and the maximum would land there
+        double const rho_top = std::min(rho_max0, EOS::rho_max());
 
-        // find bracketing range based on the central density to
-        // to make sure a root exists - i.e. Madm can be found
-        auto rho_bracketing = [&]() {
-            maxM = 0;
-            maxMrho = 0;
-            rho_min = 0;
-            rho_max = 0;
-            for (rho_eval = rho_min0; rho_eval < rho_max0; rho_eval += delrho) {
-                solve(rho_eval, false);
-                if (mass > maxM) {
-                    maxM = mass;
-                    maxMrho = rho_eval;
-                }
-
-                if (mass < M_fin)
-                    rho_min = rho_eval;
-                else if (mass > M_fin) {
-                    rho_max = rho_eval;
-                    break;
-                }
+        // the scan ends past the maximum mass, once the mass is bracketed
+        for (double rho_eval = rho_min0; rho_eval < rho_top;
+             rho_eval += delrho) {
+            solve(rho_eval, false);
+            double const m = mass_of(kind);
+            if (m > scan.max_mass) {
+                scan.max_mass = m;
+                scan.max_mass_rhoc = rho_eval;
+            } else if (bracketed) {
+                break;
             }
-            // std::cout << rho_min << ", " << rho_max << std::endl;
-        };
-        rho_bracketing();
 
-        if (rho_eval >= rho_max0) {
-            std::cerr << "Maximum density (" << rho_eval << ") reached.\n"
-                      << "Mass mass obtained: " << maxM
-                      << ", with density: " << maxMrho
-                      << ".\n"
-                         "The density bracketing range may not be sufficiently "
-                         "constrained for the given EOS\n";
-            if (maxM > 1.) {
-                use_Mmax = true;
-                solve(0.99 * maxMrho, true);
-                return use_Mmax;
-                // M_fin = maxM * 0.95;
-                // rho_bracketing();
-            } else
-                std::_Exit(EXIT_FAILURE);
+            if (bracketed)
+                continue;
+            if (m < M_fin) {
+                rho_min = rho_eval;
+            } else if (m > M_fin) {
+                rho_max = rho_eval;
+                bracketed = true;
+            }
         }
 
-        // from the discovered bracketing range, we now find the ADM Mass using
+        if (!bracketed) {
+            if (scan.max_mass <= 1.) {
+                std::stringstream ss;
+                ss << "TOV: no star of the EOS exceeds 1 Msun (largest mass "
+                   << scan.max_mass << " at central density "
+                   << scan.max_mass_rhoc << ")";
+                throw std::runtime_error(ss.str());
+            }
+            scan.above_maximum = true;
+            return scan;
+        }
+
+        // from the discovered bracketing range, we now find the mass using
         // a basic bisection of the central density
         size_t count = 0;
         double diff = 1;
         while (std::fabs(diff) > eps && count < max_iter) {
-            rho_eval = (rho_max + rho_min) / 2.;
+            double const rho_eval = (rho_max + rho_min) / 2.;
             solve(rho_eval, false);
-            diff = (mass - M_fin);
-
-#ifdef margerita_check_all
-            std::cout << "M: " << mass << "\nMb: " << baryon_mass
-                      << "\nArealR: " << arealr << "\nNc: " << rho_eval
-                      << "\nDiff: " << diff << "\nIter: " << count << "\n\n";
-#endif
+            diff = mass_of(kind) - M_fin;
             if (diff > 0)
                 rho_max = rho_eval;
             else
@@ -590,12 +602,11 @@ class MargheritaTOV {
             count++;
         }
         if (count >= max_iter) {
-            std::cerr
-                << "Maximum iterations (" << max_iter
-                << ") reached .\n"
-                   "The mass may be too high or the range of rho may not be "
-                   "sufficiently wide\n";
-            std::_Exit(EXIT_FAILURE);
+            std::stringstream ss;
+            ss << "TOV: the bisection for mass " << M_fin << " did not converge"
+               << " in " << max_iter << " iterations (central density in ["
+               << rho_min << ", " << rho_max << "])";
+            throw std::runtime_error(ss.str());
         }
 
         correct_phi();
@@ -605,7 +616,7 @@ class MargheritaTOV {
         fillout_enthalpy();
         radius = state.back()[RISO];
 
-        return use_Mmax;
+        return scan;
     }
 
     friend std::ostream& operator<<(std::ostream& stream,
