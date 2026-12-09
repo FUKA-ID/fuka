@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2018 Philippe Grandclement
 
@@ -132,9 +133,17 @@ void Eq_first_integral::export_der (int& conte, Term_eq** residus, Array<double>
 
 Array<int> Eq_first_integral::do_nbr_conditions (const Tensor& tt)  const {
 
+	// tt holds the constant part, set in dom_min only; the conditions of each domain are counted on a scalar with
+	// that domain's own standard base (dom_min's base indexed with another domain's orders is out of range when the
+	// angular orders differ). This assumes a scalar first integral in the standard base: export_val and export_der
+	// count on the residual's own base, and the two counts agree only then.
+	Scalar auxi (tt.get_space()) ;
+	auxi.annule_hard() ;
+	auxi.std_base() ;
 	Array<int> res (dom_max - dom_min+1) ;
-	for (int d=dom_min ; d<=dom_max ; d++)
-		res.set(d-dom_min) = tt.get_space().get_domain(d)->nbr_conditions (tt, ndom, 0)(0) ;
+	res.set(0) = tt.get_space().get_domain(dom_min)->nbr_conditions (tt, ndom, 0)(0) ;
+	for (int d=dom_min+1 ; d<=dom_max ; d++)
+		res.set(d-dom_min) = tt.get_space().get_domain(d)->nbr_conditions (auxi, d, 0)(0) ;
 	return res ;
 }
 

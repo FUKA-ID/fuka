@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
               2018 Ludwig Jens Papenfort
@@ -44,7 +45,7 @@ fftw_precomp_t& coef_1d_fftw(int n) {
 }
 
 
-std::array<std::unique_ptr<double>,2> coef_mem::mem_ptrs;
+std::array<std::unique_ptr<double[]>,2> coef_mem::mem_ptrs;
 std::array<size_t,2> coef_mem::lengths {};
 
 void coef_i_1d (int, Array<double>&) ;

@@ -3,15 +3,16 @@
 namespace Kadath {
 namespace bco_utils {
 
-void KadathPNOrbitalParams(kadath_config_boost<BIN_INFO>& bconfig,
-                           double Madm1,
-                           double Madm2) {
+void KadathPNOrbitalParams(
+    FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,
+    double Madm1,
+    double Madm2) {
 
     // FIXME rescale if non-geometric units
     //double units = bconfig(QPIG);
 
-    double r = bconfig(DIST);
-    double axis = bconfig(COM);
+    double r = bconfig(FUKA_Config::DIST);
+    double axis = bconfig(FUKA_Config::COM);
 
     double r1 = std::abs(-r / 2.0 + axis);
     double r2 = std::abs(r / 2.0 + axis);
@@ -45,8 +46,8 @@ void KadathPNOrbitalParams(kadath_config_boost<BIN_INFO>& bconfig,
 
     double adot_pn = rdot / r;
 
-    bconfig.set(ADOT) = adot_pn;
-    bconfig.set(GOMEGA) = omega_pn;
+    bconfig.set(FUKA_Config::ADOT) = adot_pn;
+    bconfig.set(FUKA_Config::GOMEGA) = omega_pn;
 }
 }  // namespace bco_utils
 }  // namespace Kadath
