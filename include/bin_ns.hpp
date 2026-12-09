@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -116,6 +117,18 @@ class Space_bin_ns : public Space {
 
   	Space_bin_ns (int ttype, double dist, const std::vector<double>& NS1_bounds, const std::vector<double>& NS2_bounds,
                             const std::vector<double>& outer_bounds, int nr, const int n_inner_shellsNS1 = 0, const int n_inner_shellsNS2 = 0);
+
+    /**
+     * Constructor with arbitrary bounds and orders per domain (same domains as above).
+     * @param res [input] : numbers of points of each domain, in the order of the domains. The five bispheric
+     * domains share theirs, with equal first two numbers; each star's adapted shells share their angular numbers
+     * (the stellar surface is one set of unknowns). Neighbouring spherical shells with different angular numbers
+     * are matched by import (\c System_of_eqs::add_eq_matching_interface).
+     * @throws std::invalid_argument for orders violating these rules.
+     */
+  	Space_bin_ns (int ttype, double dist, const std::vector<double>& NS1_bounds, const std::vector<double>& NS2_bounds,
+                            const std::vector<double>& outer_bounds, const std::vector<Dim_array>& res,
+                            const int n_inner_shellsNS1 = 0, const int n_inner_shellsNS2 = 0);
 
 	Space_bin_ns (const Space_bin_ns &) ; ///< Constructor from existing space.
 	Space_bin_ns (FILE*, bool old = false) ; ///< Constructor from a file for old data.

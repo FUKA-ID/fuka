@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -116,8 +117,7 @@ void Space_spheric_adapted::add_eq_int_volume (System_of_eqs& sys, int nz, const
 void Space_spheric_adapted::add_eq (System_of_eqs& sys, const char* eq, const char* rac, const char* rac_der, int nused, Array<int>** pused)  {
 	for (int dd=sys.get_dom_min() ; dd<sys.get_dom_max(); dd++) {
 		sys.add_eq_inside (dd, eq, nused, pused) ;
-		sys.add_eq_matching (dd, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (dd, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (dd, rac, rac_der, nused, pused) ;
 	}
 	sys.add_eq_inside (sys.get_dom_max(), eq, nused, pused) ;
 }}
