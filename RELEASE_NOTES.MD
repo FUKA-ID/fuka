@@ -247,6 +247,9 @@ part of this release.)
     * BNS single runs create `outputdir`.
     * Intermediate regrid and refinement-setup `.info` files record the user's full stage set, so a restart from one
       solves all stages.
+    * BNS with unequal stars: each star's stored radii (`rin`, `rmid`) are its own. v2.4 binary files recorded the
+      second star's radii under the first star and kept the second star's setup radii, and `initbin.info` stored `q`
+      as m2 / m1 (the solution and the file names were not affected).
 * **Centre of mass in eccentricity reduction.** The radial expansion `adot * r` is now measured from the centre of
   mass `(-com, comy)` instead of its mirror image `(-com, -comy)`. ECC_RED solutions have the same spacetime (fields
   agree within the solver tolerance; `com` changes at order `adot^2`), but the stored `comy` moves by about
