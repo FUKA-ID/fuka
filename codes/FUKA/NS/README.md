@@ -7,7 +7,7 @@ The isolated NS code was created to test many aspects of the initial data creati
 formalism implementation, initial guess generation, and import into an evolution framework.
 It has now become a critical piece in generating binary ID that include a NS companion.
 The codes included here are simply the means for a user to generate an isolated NS and analyze it.  
-This is an excellent way for a new user to get acquainted with how the FUKAv2 solvers work 
+This is an excellent way for a new user to get acquainted with how the FUKA solvers work 
 with ID that requires an EOS.
 
 # 2. Organization
@@ -29,16 +29,17 @@ with ID that requires an EOS.
 1. Generate the initial config file by running `solve` for the first time
 2. Rerun (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_ns.info`
 3. This will result in the generation of a pair of files containing the solution: 
-`NS_UNIFORM_ROT.togashi.1.4.0.0.09.<info/dat>`
+`NS_UNIFORM_ROT.togashi.madm.1.4.chi.0.s0.r09.<info/dat>`
 
 We can deconstruct the name to make it understandable:
 
-- `NS_UNIFORM_ROT.` denotes a converged NS solution after the TOTAL_BC stage.
+- `NS_UNIFORM_ROT.` denotes a converged NS solution after the `UNIFORM_ROT` stage (`uniform_rotation` in the config).
         This is meant to distinguish the solution from other stages such as the NOROT_BC and boosted NS stage.
-        This also distinguishes it from checkpoints that can be turned on which our saved to file during each iteration of the solver
+        This also distinguishes it from checkpoints that can be turned on which are saved to file during each iteration of the solver
 - `togashi` denotes the eosfile used in the ID construction
-- `1.4.0.`: In this case, we have a 1.4M NS with a dimensionless spin of zero
-- `0.09.`: the number of *additional* spherical `nshells` is `0` and the resolution in each domain is `9` collocation points in the radial and theta direction with `8` points in the phi direction
+- `madm.1.4.chi.0.`: In this case, we have a NS with an ADM mass of 1.4M and a dimensionless spin of zero
+- `s0`: the number of shells outside the star (`nshells`); solutions with another shell count are never reused
+- `r09`: the base resolution, `9` collocation points in the radial and theta direction with `8` points in the phi direction (with refinement on, domains may have more; the reader prints the orders of each domain)
 - `info`: The info file contains all the steering parameters, values used in creating the domain decomposition, 
 EOS parameters, stored fields, stages, settings, and controls
 - `dat`: The dat file is a binary file that contains the numerical space and the variable fields
@@ -47,33 +48,33 @@ The default configuration for an isolated NS has a mass of 1.4M and non-spinning
 Aside from the diagnostics observed during the solver stage, we can use the reader
 to verify the ID.  This can be done by running:
 
-`./bin/Release/reader NS_UNIFORM_ROT.togashi.1.4.0.0.09.info`
+`./bin/Release/reader NS_UNIFORM_ROT.togashi.madm.1.4.chi.0.s0.r09.info`
 
 Which results in the following:
 
 ```
-                   RES = [+9,+9,+8]
-            Coord R_IN = +3.17083
+                ORDERS = d0-3 (9,9,8)
+            Coord R_IN = +3.16650
                Coord R = [+6.33300, +6.33300]
-           Coord R_OUT = +12.68332
+           Coord R_OUT = +10.24701
 
-               Areal R = +7.81036 [+11.53590km]
-     Circumferential R = +7.81036 [+11.53590km]
+               Areal R = +7.81037 [+11.53592km]
+     Circumferential R = +7.81037 [+11.53592km]
          Mass Shedding = +1.00000
-         Baryonic Mass = +1.55245
+         Baryonic Mass = +1.55247
               ADM Mass = +1.40000 [+1.40000]
           ADM Momentum = +0.00000
                    Chi = +0.00000 [+0.00000]
                  Omega = +0.00000
        Central Density = +1.37465e-03
-        Central log(h) = +2.31925e-01
-      Central Pressure = +2.34623e-04
-    Central dlog(h)/dx = -2.24895e-12
-Central Euler Constant = -2.22177e-01
-     Integrated log(h) = +186.26320
+        Central log(h) = +2.31923e-01
+      Central Pressure = +2.34621e-04
+    Central dlog(h)/dx = +8.94782e-13
+Central Euler Constant = -2.22178e-01
+     Integrated log(h) = +186.26223
                   Beta = +0.00000
 
-                    Mk = +1.40118, Diff: +8.41507e-04
+                    Mk = +1.40116, Diff: +8.30720e-04
                     Px = +0.00000
                     Py = +0.00000
                     Pz = +0.00000
@@ -84,7 +85,10 @@ The first block contains information related to the numerical space specifically
 - resolution `[r,theta,phi]`
 - the fixed coordinate radii related to the nucleus
 - the extremal coordinate radii along the adaptive surface
-- the fixed coordinate radii related to the spherical boundaries outside the stellar surface
+- the fixed coordinate radii related to the spherical boundaries outside the stellar surface. They are fitted to the
+  solution: each resolution step regrids, and without one the solver regrids once at the same resolution (outer
+  radius `R_OUT` = golden ratio times the largest stellar radius). A star set up below its mass (a mass above 0.99
+  M_TOV, see "Initial Setup") keeps the setup's radii at the initial resolution; its first resolution step fits them.
 
 The second block includes the 
 
@@ -118,7 +122,7 @@ Note:
 
 Using your favorite text editor, you can open up the `initial_ns.info`.  We will go through the file,
 but we'll discuss only the details relevant to the NS case.  For details on all the parameters you can
-see more in [Configurator README](https://bitbucket.org/fukaws/fuka/src/fuka/include/Configurator/).
+see more in [Configurator README](../../../include/Configurator/).
 
 <b>
 Notes: 
@@ -152,7 +156,16 @@ The above includes parameters that can be fixed by the user as well as parameter
 and should not be changed.  Those most relevant to generating ID of interest are
 
 - `chi`: the dimensionless spin parameter `~[-0.6, 0.6]`
-- `madm`: the total gravitational mass is a fixing parameter iff  the `mb_fixing` control is set to off
+- `madm`: the total gravitational mass, the mass fixing parameter unless `mb_fixed` is given
+- `mb_fixed <value>`: fix the baryonic mass `mb` to `<value>` instead of `madm`; the TOV setup then finds the star of
+  this baryonic mass. Close to the maximum mass for the requested spin (see the note on the maximum mass below), fix
+  `madm` rather than `mb`
+- maximum mass for a spin: a rotating star above Mtov exists only up to a maximum mass for its `chi` (e.g. Togashi,
+  `chi` 0.52: `madm` 2.414 - 2.417 at `res` 13 - 17). Near it the solution depends strongly on the central density
+  and the estimate of the maximum moves with the resolution, so a star close to it may converge at one `res` and
+  diverge at the next: Togashi `madm` 2.42 at `chi` 0.52 lies just below the maximum at `res` 11 (2.420) and above it
+  at `res` 13 and 17.
+  Keep such stars a few 1e-3 below the maximum (lower `madm` or raise `chi`)
 - `res`: the final resolution used in each numerical domain (this will be discussed more below)
 
 ## EOS Parameters
@@ -189,12 +202,13 @@ Within the full Config or the output solutions, `Fields` documents the fields th
 stages
 {
     norot_bc on
-    total_bc on
+    uniform_rotation on
 }
 ```
 
-For the isolated NS, only the `NOROT_BC` and `TOTAL_BC` stages are relevant.  These will be discussed in the
+For the isolated NS, only the `NOROT_BC` (`norot_bc`) and `UNIFORM_ROT` (`uniform_rotation`) stages are relevant.  These will be discussed in the
 sections below related to these stages.
+Configs and solutions from earlier versions that enable `total_bc` instead are still accepted: `total_bc` is read as `uniform_rotation`.
 Old stages available in the original v1 solver are since deprecated.
 
 ## Relevant Controls
@@ -209,7 +223,8 @@ sequence_controls
 
 - `checkpoint`: this will result in checkpoints being saved to file during each solving iteration - mainly helpful for high resolution binary ID
 - `sequences`: this toggle is enabled by default and essentially tells the driver routine to start from scratch.  If this is enabled when attempting to use a previous solution, the previous solution (i.e. the `dat` file) is ignored and the solver starts from the most basic initial guess
-- `fixed_mb`: **(not fully tested)** toggling this control enables using fixed baryonic mass `mb` instead of fixing the gravitational mass `madm`
+- `refine`: refine the final solution from the solution itself (off by default); see the Refinement section of the
+[FUKA README](../README.md) for its settings and output
 
 ## Sequence Settings
 
@@ -224,7 +239,7 @@ sequence_settings
 
 - `solver_max_iterations`: set the number of iterations not to exceed
 - `solver_precision`: Determines what is the maximum precision allowed by the solver that determines whether or not the solution has converged
-- `initial_resolution`: (optional) by default all solutions are ran at at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
+- `initial_resolution`: (optional) by default all solutions are ran at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
 
 
 # 6. Your Second run!
@@ -243,50 +258,54 @@ Many things will run differently this time!  Most notably are the following:
 1. Even though the resolution was set to `res 11`, the initial solution is always constructed using `initial_resolution` first.
 Currently the default initial resolution is `res 9`.
 2. For rotating solutions, two automated procedures are in place to ensure convergence
-    1. Iterative mass increase: in the event the desired mass is above Mtov 
+    1. Iterative mass increase: in the event the desired mass is above 0.99 Mtov (the maximum TOV mass)
         
-        - the initial spinning solution is obtained using Mtov
-        - once the desired spin is obtained at Mtov, the mass is increased to the desired value and the `TOTAL_BC` stage is reran
+        - the star is set up and spun up at 0.99 Mtov at the initial resolution
+        - once the desired spin is obtained there, the mass is increased to the desired value and only the last
+          stage (`UNIFORM_ROT`) is rerun
+        - the final resolution is at least 11 (a lower `res` is raised to 11, with a note)
 
     2. Iterative spin increase: the system of equations is sensitive to large changes in the spin, therefore, an automated iterative
-procedure is done to maximize the chance for convergence by solving for
+procedure is done to maximize the chance for convergence by increasing the spin in steps from a non-rotating star:
 
-        1. `chi = 0.1`
-        2. `chi = 0.6`
+        1. `chi = 0`
+        2. `chi = 0.2`
+        3. `chi = 0.4`
+        4. `chi = 0.6`
 
 3. Once the desired `chi` and `madm` is achieved, the solution is interpolated onto a new numerical grid with the desired final resolution
-4. With the high resolution initial guess, the `TOTAL_BC` stage is reran to obtain the desired ID
-5. This results in the converged dataset of `NS_UNIFORM_ROT.togashi.2.3.0.6.0.0.11.info/dat`, 
+4. With the high resolution initial guess, the `UNIFORM_ROT` stage is reran to obtain the desired ID
+5. This results in the converged dataset of `NS_UNIFORM_ROT.togashi.madm.2.3.chi.0.6.s0.r11.info/dat`, 
 however, the other implicit solutions have been saved as well.
 
 
 We can of course verify that the ID matches our expectation using
 
-`./bin/Release/reader NS_UNIFORM_ROT.togashi.2.3.0.6.0.11.info`
+`./bin/Release/reader NS_UNIFORM_ROT.togashi.madm.2.3.chi.0.6.s0.r11.info`
 
 ```
-                   RES = [+11,+11,+10]
-            Coord R_IN = +2.20235
-               Coord R = [+4.35690, +6.15498]
-           Coord R_OUT = +8.80942
+                ORDERS = d0-3 (11,11,10)
+            Coord R_IN = +2.18389
+               Coord R = [+4.35711, +6.15517]
+           Coord R_OUT = +9.97936
 
-               Areal R = +8.05283 [+11.89402km]
-     Circumferential R = +8.74685 [+12.91909km]
-         Mass Shedding = +0.37160
-         Baryonic Mass = +2.69495
+               Areal R = +8.05302 [+11.89431km]
+     Circumferential R = +8.74697 [+12.91927km]
+         Mass Shedding = +0.37152
+         Baryonic Mass = +2.69497
               ADM Mass = +2.30000 [+2.30000]
           ADM Momentum = +3.17400
                    Chi = +0.60000 [+0.60000]
                  Omega = +0.04272
-       Central Density = +1.93879e-03
-        Central log(h) = +4.41969e-01
-      Central Pressure = +7.28288e-04
-    Central dlog(h)/dx = +1.78113e-14
-Central Euler Constant = -4.83936e-01
-     Integrated log(h) = +405.77474
-                  Beta = +0.08859
+       Central Density = +1.93854e-03
+        Central log(h) = +4.41866e-01
+      Central Pressure = +7.27979e-04
+    Central dlog(h)/dx = -1.13204e-14
+Central Euler Constant = -4.83910e-01
+     Integrated log(h) = +405.70598
+                  Beta = +0.08860
 
-                    Mk = +2.30040, Diff: +1.74422e-04
+                    Mk = +2.30035, Diff: +1.51127e-04
                     Px = +0.00000
                     Py = +0.00000
                     Pz = +0.00000
@@ -298,8 +317,10 @@ Central Euler Constant = -4.83936e-01
 
 In initial data generation, the initial setup is the most crucial.  When starting the NS solver from scratch, we need to determine
 an initial guess and what better way than a 1D TOV solution!  In this way, a root finder is attempted for the input ADM mass for the 
-specific EOS.  Either a solution is found for your input mass (i.e. the input mass is less than the maximum non-rotating TOV 
-mass, Mtov) or the maximum mass is used as the initial guess for the non-rotating solution.  
+specific EOS (or the baryonic mass with `mb_fixed`).  For a mass up to 0.99 times the maximum non-rotating TOV mass, Mtov,
+the TOV star of that mass is the initial guess.  Above it (also between 0.99 Mtov and Mtov, where the spectral solution
+is ill-conditioned) the star is set up at 0.99 Mtov, with its domain radii taken from the star at 0.99 times the
+central density of the maximum-mass star, and the mass is increased later (see "Automated iterative mass").
 In the event an `madm` above Mtov is used with no spin, an error is given.
 
 Once the 1D TOV solution is obtained, this solution is then interpolated onto the scalar fields associated with the low resolution 3D numerical grid.
@@ -308,18 +329,19 @@ Once the 1D TOV solution is obtained, this solution is then interpolated onto th
 
 Now that the initial setup is complete, the first stage to run is the non-rotating stage.  In this stage, all equations related to the shift are not taken into account while the fluid and space-time are able to find an equilibrium solution.
 
-## TOTAL_BC Stage
+## UNIFORM_ROT Stage (`uniform_rotation`)
 
 With a stable solution to start from, a rotating solution is now found based on the `chi` fixing parameter.
 
 ### Automated iterative spin
 
-For highly spinning NS configurations it has been found to be most reliable to obtain a slowly spinning solution prior to a highly spinning one.  Therefore, an initial spin of `chi = +/- 0.1` is used before attempting higher spins.
+For highly spinning NS configurations it has been found to be most reliable to obtain a slowly spinning solution prior to a highly spinning one.  Therefore, for `|chi| >= 0.2` the spin is increased in three equal steps from a non-rotating star (e.g. `chi = 0, 0.2, 0.4, 0.6`).
 
 ### Automated iterative mass
 
-In the event the desired mass is above Mtov, the initial solution is constructed up to the desired `chi` using Mtov.  Once
-this solution has been obtained, the ADM mass is updated to the desired ADM mass and only the `TOTAL_BC` stage is reran
+In the event the desired mass is above 0.99 Mtov, the initial solution is constructed up to the desired `chi` at 0.99 Mtov
+at the initial resolution.  Once this solution has been obtained, the mass is updated to the desired mass and only the
+`UNIFORM_ROT` stage is rerun, up to a final resolution of at least 11 (a lower `res` is raised to 11, with a note).
 
 ### Automated resolution increase
 

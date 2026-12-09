@@ -14,7 +14,7 @@ The Configurator (config) code was originally created to manage save a few varia
 
 The config code is based on [Boost](https://www.boost.org/) `ptree` library which allows for the creation, storage, and retrieval of a "tree" structure.  Currently, the used format is the proprietary `info` format which allows the use of comments using a semi-colon `;`.  With that said, they also support the use of XML and JSON, therefore, this change is in principle possible within the current framework.
 
-However, storage of data requires some form of mapping in order to store and retrieve useful data quickly and in a meaningful way.  To this end the `$HOME_KADATH/include/Configurator/config_enums.hpp` repository was created to contain enums of physically motivated indicies which can be used for accessing array elements storing the related data.  But this information must also be written to file which means a meaningful map between an enum and string is required.  Such maps are then stored in `$HOME_KADATH/src/Utilities/Configurator/config_enums.cpp`.  This combination allows for easily extending the enum and map dictionaries very easily and without needing to refactor old code while, at the same time, providing physically motivated storage access making code more readable.  For example, accessing the spin of a neutron star is as simple as `bconfig(CHI)` once the config file has been ingested.
+However, storage of data requires some form of mapping in order to store and retrieve useful data quickly and in a meaningful way.  To this end the `$HOME_KADATH/include/Configurator/config_enums.hpp` repository was created to contain enums of physically motivated indicies which can be used for accessing array elements storing the related data.  But this information must also be written to file which means a meaningful map between an enum and string is required.  Such maps are then stored in `$HOME_KADATH/src/Utilities/Configurator/config_enums.cpp`.  This combination allows for easily extending the enum and map dictionaries very easily and without needing to refactor old code while, at the same time, providing physically motivated storage access making code more readable.  For example, accessing the spin of a neutron star is as simple as `bconfig(FUKA_Config::BCO_PARAMS::CHI)` (or `bconfig(CHI)` after `using namespace Kadath::FUKA_Config;`) once the config file has been ingested.
 
 Finally, aside from storing scalar quantities and keeping tabs on book keeping elements, the config also includes various controls (on/off switches) and sequence settings (important values) that allow considerable control over how ID is generated and is the basis for how extreme binary ID has become automated.
 
@@ -74,19 +74,40 @@ Here we list the relevant compact object parameters
 ## Controls
 
 ```
-  {"use_pn", USE_PN}, ///< Use 3.5PN eccentricity parameters - replaces ADOT and ECC_OMEGA
-  {"sequences", SEQUENCES},      ///< Enable generation of binary ID from scratch
-  {"checkpoint", CHECKPOINT},    ///< Disable to only output after each solver stage is successful
-  {"fixed_mb", MB_FIXING},       ///< For an isolated NS, fix using Baryonic mass
-  {"delete_shift", DELETE_SHIFT},///< at the start of the solver, choose to delete the shift
-  {"corot_binary", COROT_BIN},   ///< control whether a binary is purely corotating
-  {"fixed_bin_omega", FIXED_GOMEGA},   ///< Fix binary orbital frequency
-  {"update_initial", UPDATE_INIT},     ///< historical: add initial section to config
-  {"use_ boosted_co", USE_BOOSTED_CO}, ///< use boosted compact objects to construct binary initial guess
-  {"fixed_lapse", USE_FIXED_LAPSE},    ///< Use fixed lapse BC on black holes
-  {"resolve", RESOLVE},       ///<Force resolve of ID even if a checkpoint exists
-  {"initial_regrid", REGRID}, ///< Regrid before solving from a previous solution - placeholder
-  {"centralized_cos", SAVE_COS},///< Save compact object solutions to a central location for reuse
-  {"co_use_shells", CO_USE_SHELLS}, ///< Isolated Compact objects use defined shells (binary solvers)
+  {"use_pn", USE_PN},                 ///< Use 3.5PN eccentricity parameters - replaces ADOT and ECC_OMEGA
+  {"sequences", SEQUENCES},           ///< Generate ID from scratch (new setup)
+  {"checkpoint", CHECKPOINT},         ///< Save checkpoints during each Newton iteration
+  {"corot_binary", COROT_BIN},        ///< Purely corotating binary
+  {"fixed_lapse", USE_FIXED_LAPSE},   ///< Fixed lapse boundary condition on black holes
+  {"resolve", RESOLVE},               ///< Solve again even if a converged solution exists
+  {"centralized_cos", SAVE_COS},      ///< Save compact object solutions to a central location for reuse
+  {"use_iso_solver", USE_ISO_SOLVER}, ///< Isolated NS (NS_DIFFROT): quasi-isotropic initial guess; ignored by binaries
+  {"refine", REFINE},                 ///< Solution-driven refinement after the last stage
+  {"refined_layout", REFINED_LAYOUT}, ///< Written by the refinement; do not set by hand
 ```
+
+`new_initial_data` (`NEW_ID`) is still read, to distinguish BNS solutions older than v2.3, but no longer written.
+
+For an isolated NS, `mb_fixed <value>` in the `ns` section fixes the baryonic mass instead of `madm` (see the NS
+README).
+
+## Stages
+
+Each solver writes and reads its own stage keys in `stages` (a binary solver ignores a stage it does not have, with a
+warning):
+
+| Solver | Stages |
+|---|---|
+| BH | `total_bc`, `linboost` |
+| NS | `norot_bc`, `uniform_rotation` (older configs: `total_bc`, read as `uniform_rotation`) |
+| NS_DIFFROT, NS_isotropic | `norot_bc`, `uniform_rotation`, `differential_rotation` |
+| BBH, BHNS | `total_bc`, `ecc_red` |
+| BNS | `total`, `total_bc`, `ecc_red` (`preconditioning` is set by a new setup) |
+| BNS_headon | `headon` |
+
+## Sequence settings
+
+`sequence_settings` holds `solver_precision`, `solver_max_iterations` (20), `initial_resolution` (9) and the settings
+of the adaptive refinement (`max_resolution`, `refine_tolerance`, ...), listed in section 6 of the FUKA README
+(`codes/FUKA/README.md`).
 

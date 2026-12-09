@@ -71,11 +71,13 @@ initial data stored in `Example_id`
 # 4. Getting Started
 
 1. Use of the `test.py` file gives a very easy introduction to how to import and access
-the Python readers for each ID type
+the Python readers for each ID type. Besides the fields, each reader's `vars` holds e.g.
+`vars['domain_resolutions']`, the orders `[N_r, N_theta, N_phi]` of every domain. The readers build against a normal
+or an exporter-only library (`-DKADATH_EXPORTER_ONLY=ON`, see the installation guide).
 2. For help using `plot_fukaid_1D.py` or `plot_fukaid_2D.py`, simply run these scripts with `--help`
 Simple examples of both:
-    * ```./plot_fukaid_1D.py --bh -f ./Example_id/converged_BH_TOTAL_BC.0.5.0.0.09.dat --vars cPsi --extent -3 3 --log```
-    * ```./plot_fukaid_2D.py --bh -f ./Example_id/converged_BH_TOTAL_BC.0.5.0.0.09.dat --vars cPsi --extent -3 3 -3 3 --log```
+    * ```./plot_fukaid_1D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.r09.dat --vars cPsi --extent -3 3 --log```
+    * ```./plot_fukaid_2D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.r09.dat --vars cPsi --extent -3 3 -3 3 --log```
 
 <b>
 Notes:
@@ -97,11 +99,11 @@ An example of what such a command could look like is:
 ```bash
 ./plot_fukaid_2D.py \
 --bhns \
--f converged_BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.0.1.11-cPsi_2D.pickle \
+-f BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.r11-cPsi_2D.pickle \
 --vars cPsi --extent -50 50 -50 50 \
 --landscape --pltshow --log --cbar --vmin -10 --vmax -2 --npts 512 \
 --qvar shift --qpts 64 --qscale 0.05 \
--qf Example_id/converged_BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.0.1.11.dat
+-qf Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.r11.dat
 ```
 
 
@@ -121,7 +123,7 @@ The following are on the list of things to do based on expected level of effort:
 
 # 8. Contributing
 
-1. Feedback and bugs are always a welcomed contribution.  Please report via the bitbucket issue
-tracker
+1. Feedback and bugs are always a welcomed contribution.  Please report via the [GitHub issue
+tracker](https://github.com/FUKA-ID/fuka/issues)
 2. Contributions of additional python scripts or useful tools that would extend the current
 capabilities can either be suggested via the issue tracker or be submitted as a pull request.
