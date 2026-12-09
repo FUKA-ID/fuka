@@ -1,8 +1,8 @@
 binary
 {
     adot -3.7207424887662798e-05
-    com -6.0704835131849286
-    comy -0.031147722431378276
+    com -6.0803947743305171
+    comy -0.030754413683765167
     distance 35
     ecc_omega 0.0080709091812456585
     global_omega 0.0080709091812456585
@@ -23,12 +23,12 @@ binary
         n_inner_shells 0
         nc 0.0011111037363776401
         nshells 0
-        omega 0.029922546700066117
-        ql_madm 1.1568136665614581
+        omega 0.029923521887005488
+        ql_madm 1.1552771617830253
         qpig 12.566370614359172
         res 11
         rin 2.6475547527200192
-        rmid 5.2951095054400383
+        rmid 7.7931128829970877
         rout 10.983378329737848
         eosfile togashi.lorene
         eostype Cold_Table
@@ -44,13 +44,13 @@ binary
         fixed_r 1.7945596500807075
         mch 2.4199999999999999
         mirr 2.3301007795818287
-        nshells 1
-        omega -0.049827444621281601
+        nshells 2
+        omega -0.049821635859837288
         qpig 12.566370614359172
         res 9
         rin 0.94415894790512211
-        rmid 1.8883178958102442
-        rout 10.983378329737848
+        rmid 1.7960627605739277
+        rout 10.983378329737846
         velx 0
         vely 0
     }
@@ -66,30 +66,30 @@ fields
 stages
 {
     ecc_red on
-    total off
-    total_bc on
+    total_bc off
 }
 sequence_controls
 {
     centralized_cos on
     checkpoint off
-    co_use_shells off
     corot_binary off
-    delete_shift off
-    fixed_bin_omega off
     fixed_lapse off
-    fixed_mb off
-    initial_regrid off
+    refine on
     resolve off
     sequences off
-    update_initial off
-    use_boosted_co on
-    use_fixed_r off
+    use_iso_solver off
     use_pn off
 }
 sequence_settings
 {
-    initial_resolution 9
+    initial_resolution 11
     solver_max_iterations 15
     solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-07T00:46:09Z
+    fuka_version v2.5.0
+    git_describe v2.4.4-135-g234fe5f
+    git_hash 234fe5f
 }

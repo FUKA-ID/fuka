@@ -1,10 +1,10 @@
 binary
 {
-    com 9.4591301600048212e-14
-    comy 4.0345581409400489e-13
+    com -6.1230937759534065e-13
+    comy 6.25127828291611e-13
     distance 10
     ecc_omega 0.02799495935918607
-    global_omega 0.029124095776196606
+    global_omega 0.027779400040219473
     outer_shells 0
     q 1
     qpig 12.566370614359172
@@ -18,12 +18,12 @@ binary
         fixed_lapse 0.43493600011645822
         mch 0.5
         mirr 0.5
-        nshells 0
-        omega 0.026449195846983967
+        nshells 1
+        omega 0.025229765221620442
         qpig 12.566370614359172
         res 9
         rin 0.21488493991884411
-        rmid 0.42976987983768777
+        rmid 0.4065296854593699
         rout 1.390764545836674
         velx 0
         vely 0
@@ -36,12 +36,12 @@ binary
         fixed_lapse 0.43493600011645822
         mch 0.5
         mirr 0.5
-        nshells 0
-        omega 0.026449195846985206
+        nshells 1
+        omega 0.025229765221622225
         qpig 12.566370614359172
         res 9
         rin 0.21488493991884411
-        rmid 0.42976987983768777
+        rmid 0.4065296854593598
         rout 1.390764545836674
         velx 0
         vely 0
@@ -55,29 +55,19 @@ fields
 }
 stages
 {
-    corot_equal off
-    ecc_red on
-    fixed_omega off
-    pre off
-    total off
+    ecc_red off
     total_bc on
 }
 sequence_controls
 {
     centralized_cos on
     checkpoint off
-    co_use_shells off
     corot_binary off
-    delete_shift off
-    fixed_bin_omega off
     fixed_lapse off
-    fixed_mb off
-    initial_regrid off
+    refine on
     resolve off
     sequences off
-    update_initial off
-    use_boosted_co on
-    use_fixed_r off
+    use_iso_solver off
     use_pn off
 }
 sequence_settings
@@ -85,4 +75,11 @@ sequence_settings
     initial_resolution 9
     solver_max_iterations 15
     solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-06T16:30:17Z
+    fuka_version v2.5.0
+    git_describe v2.4.4-126-g385328e
+    git_hash 385328e
 }

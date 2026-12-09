@@ -2,15 +2,15 @@ bh
 {
     chi 0
     dim 3
-    fixed_lapse 0.43493600011645822
+    fixed_lapse 0.4342585459154254
     mch 0.5
     mirr 0.5
-    nshells 0
-    omega -8.0423964865578234e-17
+    nshells 1
+    omega -4.2854366324800721e-17
     qpig 12.566370614359172
     res 9
-    rin 0.20811654526534856
-    rmid 0.42976987984002413
+    rin 0.20811654526534851
+    rmid 0.42974988525441049
     rout 1.6649323621227885
     velx 0
     vely 0
@@ -29,18 +29,12 @@ sequence_controls
 {
     centralized_cos on
     checkpoint off
-    co_use_shells off
     corot_binary off
-    delete_shift off
-    fixed_bin_omega off
     fixed_lapse off
-    fixed_mb off
-    initial_regrid off
+    refine on
     resolve off
     sequences off
-    update_initial off
-    use_boosted_co off
-    use_fixed_r off
+    use_iso_solver off
     use_pn off
 }
 sequence_settings
@@ -48,4 +42,11 @@ sequence_settings
     initial_resolution 9
     solver_max_iterations 15
     solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-06T16:28:07Z
+    fuka_version v2.5.0
+    git_describe v2.4.4-126-g385328e
+    git_hash 385328e
 }

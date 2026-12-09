@@ -1,0 +1,64 @@
+ns
+{
+    chi 1.1229581264604223
+    dim 3
+    hc 1.0548612655808134
+    madm 2.2000000000000002
+    mb 2.3648336531521963
+    nc 0.00048019295271226715
+    nshells 1
+    omega 0.055967650292595914
+    ql_madm 2.2000000000000002
+    qpig 12.566370614359172
+    res 13
+    rin 1.4869601941707176
+    rmid 11.919959479441633
+    rout 19.247901068614272
+    eosfile dd2.lorene
+    eostype Cold_Table
+    differential_rotation
+    {
+        A_ratio 1
+        R_ratio 0.25
+        law keh
+    }
+}
+fields
+{
+    conf on
+    diff_omega on
+    lapse on
+    logh on
+    shift on
+}
+stages
+{
+    differential_rotation on
+    norot_bc off
+    uniform_rotation off
+}
+sequence_controls
+{
+    centralized_cos off
+    checkpoint off
+    corot_binary off
+    fixed_lapse off
+    refine on
+    resolve off
+    sequences off
+    use_iso_solver on
+    use_pn off
+}
+sequence_settings
+{
+    initial_resolution 9
+    solver_max_iterations 15
+    solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-06T23:46:06Z
+    fuka_version v2.5.0
+    git_describe v2.4.4-131-gee32a6c
+    git_hash ee32a6c
+}

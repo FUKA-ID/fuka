@@ -2,18 +2,18 @@ ns
 {
     chi 0.59999999999999998
     dim 3
-    hc 1.1750884081206943
+    hc 1.1750593883644231
     madm 1.3999999999999999
-    mb 1.4891971912203705
+    mb 1.4890819507148338
     n_inner_shells 0
-    nc 0.00087544204060347125
+    nc 0.0008752969418221163
     nshells 0
-    omega 0.019916374225924082
+    omega 0.019914985766175192
     ql_madm 1.3999999999999999
     qpig 12.566370614359172
     res 9
-    rin 4.0561392048253966
-    rmid 8.1122784096507932
+    rin 4.0561392048253975
+    rmid 7.8348158536840007
     rout 16.224556819301586
     velx 0
     vely 0
@@ -30,7 +30,7 @@ fields
 stages
 {
     norot_bc off
-    total_bc on
+    uniform_rotation on
 }
 sequence_controls
 {
@@ -38,8 +38,10 @@ sequence_controls
     checkpoint off
     corot_binary off
     fixed_lapse off
+    refine on
     resolve off
     sequences off
+    use_iso_solver off
     use_pn off
 }
 sequence_settings
@@ -47,4 +49,11 @@ sequence_settings
     initial_resolution 9
     solver_max_iterations 15
     solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-07T00:42:54Z
+    fuka_version v2.5.0
+    git_describe v2.4.4-135-g234fe5f
+    git_hash 234fe5f
 }
