@@ -1,174 +1,119 @@
+/**
+ * @file BNS_XCTS_imp.cpp
+ * @author Samuel Tootle (sdtootle@gmail.com)
+ * @brief BNS_XCTS construction, config updates and the
+ * definitions every stage shares.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
+ * This file is part of the KADATH library and published under
+ * https://arxiv.org/abs/2103.09911
+ */
+#include <cmath>
+#include <memory>
+#include <string>
 
 namespace Kadath::FUKA_Solvers {
-BNS_XCTS_base::BNS_XCTS_base()
-    : FUKA_Solver_base(),
-      bconfig(nullptr),
-      basis(nullptr),
-      fmet(nullptr),
-      cfields(nullptr),
-      coord_vectors(nullptr),
-      syst(nullptr),
-      conformal_factor(nullptr),
-      lapse(nullptr),
-      shift(nullptr),
-      logh(nullptr),
-      logh_const(nullptr),
-      phi(nullptr),
-      xc1(0),
-      xc2(0),
-      xo(0),
-      H_scale1(0),
-      H_scale2(0) {};
 
-BNS_XCTS_base::BNS_XCTS_base(BNS_XCTS_base::base_config_t* config_,
-                             seq_t const& ns1_seq_,
-                             seq_t const& ns2_seq_,
-                             res_seq_t const& res_,
-                             std::string outputdir_,
-                             int const rank_)
-    : BNS_XCTS_base() {
-    this->rank = rank_;
-    this->outputdir = outputdir_;
+inline BNS_XCTS_base::BNS_XCTS_base(base_config_t* config_,
+                                    bin_res_seq_t const& res_,
+                                    std::string const& outputdir_,
+                                    int const rank_)
+    : binary_base_t(config_, res_, outputdir_, rank_, "BNS") {}
 
-    bconfig.reset(config_);
+inline std::unique_ptr<BNS_XCTS_base::base_space_t> BNS_XCTS_base::read_space(
+    FILE* ff) const {
+    return std::make_unique<base_space_t>(ff,
+                                          !bconfig->control(
+                                              FUKA_Config::CONTROLS::NEW_ID));
+}
 
-    std::array<bool, NUM_STAGES>& stage_enabled = bconfig->return_stages();
-    auto [last_stage_, last_stage_idx_] =
-        get_last_enabled(MSTAGE, stage_enabled);
-    last_stage_idx = last_stage_idx_;
-
-    ns1_seq.reset(new seq_t(ns1_seq_));
-    ns2_seq.reset(new seq_t(ns2_seq_));
-    resolution.reset(new res_seq_t(res_));
-
-    if (rank == 0) {
-        cout << *ns1_seq << endl;
-        cout << *ns2_seq << endl;
-        cout << *resolution << endl;
+template <class eos_t>
+void BNS_XCTS<eos_t>::update_config_quantities() {
+    if (solver_stage != FUKA_Config::STAGES::HEADON)
+        return;
+    auto const comps = refinement::companions(*space);
+    std::array<FUKA_Config::NODES, 2> const node{FUKA_Config::NODES::BCO1,
+                                                 FUKA_Config::NODES::BCO2};
+    for (int c = 0; c < 2; ++c) {
+        auto& cfg = *bconfig;
+        cfg.set(FUKA_Config::BCO_PARAMS::RMID, node[c]) =
+            bco_utils::get_rmin_rmax(*space, comps[c].surface)[1];
+        update_central_quantities<eos_t>(comps[c], node[c]);
+        double ql_mass = 0.;
+        for (int const d : refinement::interior_domains(comps[c]))
+            ql_mass += syst->give_val_def("intM")()(d).integ_volume();
+        cfg.set(FUKA_Config::BCO_PARAMS::QLMADM, node[c]) = ql_mass;
     }
 }
 
-inline void BNS_XCTS_base::reset_base_ptrs() {
-    // Fields
-    conformal_factor.reset(nullptr);
-    lapse.reset(nullptr);
-    shift.reset(nullptr);
-    logh.reset(nullptr);
-    phi.reset(nullptr);
+// Constants, variables and definitions of every stage (arXiv:2103.09911).
+inline void BNS_XCTS_base::syst_init() {
+    auto& cfg = *bconfig;
 
-    logh_const.reset(nullptr);
+    fmet->set_system(*syst, "f");
+    syst->add_cst("4piG", cfg(FUKA_Config::BIN_PARAMS::QPIG));
 
-    // Containers
-    basis.reset(nullptr);
-    fmet.reset(nullptr);
-    syst.reset(nullptr);
-    cfields.reset(nullptr);
-    coord_vectors.reset(nullptr);
+    // baryonic masses, spins and ADM masses at infinite separation
+    syst->add_cst("Madm1",
+                  cfg(FUKA_Config::BCO_PARAMS::MADM, FUKA_Config::NODES::BCO1));
+    syst->add_cst("Mb1",
+                  cfg(FUKA_Config::BCO_PARAMS::MB, FUKA_Config::NODES::BCO1));
+    syst->add_cst("chi1",
+                  cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO1));
+    syst->add_cst("Madm2",
+                  cfg(FUKA_Config::BCO_PARAMS::MADM, FUKA_Config::NODES::BCO2));
+    syst->add_cst("Mb2",
+                  cfg(FUKA_Config::BCO_PARAMS::MB, FUKA_Config::NODES::BCO2));
+    syst->add_cst("chi2",
+                  cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO2));
 
-    // Space
-    space.reset(nullptr);
-}
+    binary_syst::add_coordinate_fields(*syst, *coord_vectors);
 
-/**
- * @brief Consistent interface for writing a checkpoint
- *
- * @param termination_chkpt Toggle writing to stdout for termination
- */
-inline void BNS_XCTS_base::checkpoint(bool termination_chkpt) const {
-    // Backup activated stages
-    auto const final_stages{bconfig->return_stages()};
+    syst->add_var("P", *conformal_factor);
+    syst->add_var("N", *lapse);
+    syst->add_var("bet", *shift);
 
-    // Clear stages and only set the current stage as active
-    auto& stages = bconfig->return_stages();
-    stages.fill(false);
-    stages[this->solver_stage] = true;
-
-    // Save to file
-    save_solution_to_file();
-
-    // Reset to original stages
-    stages = final_stages;
-
-    if (termination_chkpt) {
-        std::stringstream ss;
-        ss << "***Writing early termination chkpt "
-           << bconfig->config_filename() << "***\n";
-        throw std::runtime_error(ss.str().c_str());
+    auto const [ns1, ns2] = refinement::companions(*space);
+    if (!binary_syst::add_spin_parameters(*syst, cfg, *phi)) {
+        binary_syst::add_star_spin_defs(*syst,
+                                        ns1.nucleus,
+                                        ns1.surface,
+                                        "omes1",
+                                        "mm");
+        binary_syst::add_star_spin_defs(*syst,
+                                        ns2.nucleus,
+                                        ns2.surface,
+                                        "omes2",
+                                        "mp");
     }
+
+    binary_syst::add_metric_defs(*syst);
+    binary_syst::add_mass_integrands(*syst, ndom);
+    binary_syst::add_momentum_integrands(*syst, ndom);
+
+    // quasi-local spins, just outside the stars
+    // arXiv:2103.09911 eq. (32)
+    syst->add_def(ns1.surface + 1, "intS1 = A_ij * mm^i * sm^j / 2. / 4piG");
+    syst->add_def(ns2.surface + 1, "intS2 = A_ij * mp^i * sp^j / 2. / 4piG");
+
+    binary_syst::add_matter_defs(*syst);
 }
 
-inline void BNS_XCTS_base::initialize_support_containers() {
-    basis.reset(new Base_tensor(shift->get_basis()));
-    fmet.reset(new Metric_flat(*space, *basis));
-
-    cfields.reset(new cfgen_t(*space));
-    coord_vectors =
-        std::make_unique<cfary_t>(default_binary_vector_ary(*space));
-
-    xc1 = bco_utils::get_center(*space, space->NS1);
-    xc2 = bco_utils::get_center(*space, space->NS2);
-    xo = bco_utils::get_center(*space, ndom - 1);
-}
-
-inline void BNS_XCTS_base::save_solution_to_file() const {
-    bconfig->set_outputdir(outputdir);
-
-    Kadath::bco_utils::save_to_file(*space,
-                                    *bconfig,
-                                    *conformal_factor,
-                                    *lapse,
-                                    *shift,
-                                    *logh,
-                                    *phi);
-}
-
-inline void BNS_XCTS_base::load_solution_from_file() {
-    std::string spacein{bconfig->space_filename()};
-    FILE* ff1 = fopen(spacein.c_str(), "r");
-
-    space.reset(new base_space_t{ff1, !bconfig->control(CONTROLS::NEW_ID)});
-    conformal_factor.reset(new Scalar(*space, ff1));
-    lapse.reset(new Scalar(*space, ff1));
-    shift.reset(new Vector(*space, ff1));
-    logh.reset(new Scalar(*space, ff1));
-    phi.reset(new Scalar(*space, ff1));
-
-    conformal_factor->coef();
-    lapse->coef();
-    shift->coef();
-    logh->coef();
-    phi->coef();
-
-    fclose(ff1);
-
-    ndom = space->get_nbr_domains();
-}
-
-inline std::string BNS_XCTS_base::converged_filename(
-    const std::string stage) const {
-    // FIXME assumes a fix resolution for all domains
-    auto res = space->get_domain(0)->get_nbr_points()(0);
-    const std::string eosname{extract_eos_name(*bconfig, NODES::BCO1)};
-    std::stringstream ss;
-    ss << "BNS";
-
-    auto M1 = ns2_seq->get_mass_fixing_val();
-    auto M2 = ns1_seq->get_mass_fixing_val();
-    if (M2 > M1)
-        std::swap(M1, M2);
-    bconfig->set(Q) = M2 / M1;
-    auto Mtot = M1 + M2;
-
-    if (stage != "")
-        ss << "_" << stage << ".";
-    else
-        ss << ".";
-    ss << eosname << "." << (*bconfig)(DIST) << "." << (*bconfig)(CHI, BCO1)
-       << "." << (*bconfig)(CHI, BCO2) << "." << Mtot << ".q" << (*bconfig)(Q)
-       << "." << std::setfill('0') << std::setw(1) << (*bconfig)(NSHELLS, BCO1)
-       << "." << std::setfill('0') << std::setw(1) << (*bconfig)(NSHELLS, BCO2)
-       << "." << std::setfill('0') << std::setw(2) << res;
-    return ss.str();
+inline void BNS_XCTS_base::add_star_spin_equations() {
+    if (bconfig->control(FUKA_Config::CONTROLS::COROT_BIN))
+        return;
+    if (std::isnan(bconfig->set(FUKA_Config::BCO_PARAMS::FIXED_BCOMEGA,
+                                FUKA_Config::NODES::BCO1)))
+        space->add_eq_int_outer_sphere_one(
+            *syst,
+            // arXiv:2103.09911 eq. (35)
+            "integ(intS1) / Madm1 / Madm1 = chi1");
+    if (std::isnan(bconfig->set(FUKA_Config::BCO_PARAMS::FIXED_BCOMEGA,
+                                FUKA_Config::NODES::BCO2)))
+        space->add_eq_int_outer_sphere_two(
+            *syst,
+            "integ(intS2) / Madm2 / Madm2 = chi2");
 }
 
 }  // namespace Kadath::FUKA_Solvers

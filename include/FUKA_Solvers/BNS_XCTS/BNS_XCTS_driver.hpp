@@ -1,242 +1,174 @@
+/**
+ * @file BNS_XCTS_driver.hpp
+ * @author Samuel Tootle (sdtootle@gmail.com)
+ * @brief Drivers of the BNS solver: a single binary through its stages and
+ * resolution steps, and sequences.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
+ * This file is part of the KADATH library and published under
+ * https://arxiv.org/abs/2103.09911
+ */
+#pragma once
+#include <mpi.h>
+#include <map>
+#include <string>
+#include <vector>
+
 #include "BNS_XCTS.hpp"
 #include "EOS/FUKA_EOS_Utilities.hh"
-#include "Solvers/sequences/bco_sequence.hpp"
+#include "FUKA_Solvers/utilities/binary/binary_driver.hpp"
+#include "FUKA_Solvers/utilities/refinement/refinement_driver.hpp"
 #include "utilities/BNS_XCTS_setup.hpp"
-
-#if defined __cpp_lib_filesystem && __cpp_lib_filesystem < 201703L
-#include <experimental/filesystem>
-namespace fs = std::experimental::filesystem;
-#else
-#include <filesystem>
-namespace fs = std::filesystem;
-#endif
 
 /**
  * \addtogroup BNS_XCTS
  * \ingroup FUKA
  * @{*/
-namespace Kadath {
-namespace FUKA_Solvers {
+namespace Kadath::FUKA_Solvers {
 
+namespace BNS_XCTS_detail {
+/// Stages of the BNS solver, in solve order.
+inline std::vector<FUKA_Config::STAGES> const solver_stages{
+    FUKA_Config::STAGES::PRE,
+    FUKA_Config::STAGES::TOTAL,
+    FUKA_Config::STAGES::TOTAL_BC,
+    FUKA_Config::STAGES::HEADON,
+    FUKA_Config::STAGES::ECC_RED};
+
+/// The stages with free matter, TOTAL and HEADON, carry the resolution
+/// steps and, without a step, fit the decomposition to the solution at the
+/// same resolution (a reused solution is not refit).
+inline Binary_resolution_stepping const stepping{{FUKA_Config::STAGES::TOTAL,
+                                                  FUKA_Config::STAGES::HEADON},
+                                                 true};
+
+/**
+ * @brief Solve one stage: PRE, TOTAL, TOTAL_BC, HEADON (`HEAD_ON`) or
+ * ECC_RED.
+ * @tparam eos_t EOS type
+ * @param solver the solver
+ * @param stage the stage
+ * @return false if the solution was reused
+ */
 template <class eos_t>
-struct launch_BHNS_solver {
-    template <class config_t>
-    int operator()(const int rank,
-                   config_t& bconfig,
-                   Parameter_sequence<BIN_PARAMS> const& resolution,
-                   bco_sequence<BCO_PARAMS, NODES> const& ns1_seq,
-                   bco_sequence<BCO_PARAMS, NODES> const& ns2_seq,
-                   std::string outputdir) {
+bool solve_stage(BNS_XCTS<eos_t>& solver, FUKA_Config::STAGES const stage) {
+    static std::map<FUKA_Config::STAGES, std::string> const names{
+        {FUKA_Config::STAGES::PRE, "PRE"},
+        {FUKA_Config::STAGES::TOTAL, "TOTAL"},
+        {FUKA_Config::STAGES::TOTAL_BC, "TOTAL_BC"},
+        {FUKA_Config::STAGES::HEADON, "HEAD_ON"},
+        {FUKA_Config::STAGES::ECC_RED, "ECC_RED"}};
+    solver.set_solver_stage() = stage;
+    solver.set_stagename() = names.at(stage);
+    return solver.solve();
+}
 
-        std::string spacein = bconfig.space_filename();
-
-        if (!fs::exists(spacein)) {
-            // mainly for debugging MPI bugs
-            if (rank == 0) {
-                std::cerr << "File: " << spacein << " not found.\n\n";
-            } else {
-                std::cerr << "File: " << spacein
-                          << " not found for another rank.\n\n";
-            }
-            std::_Exit(EXIT_FAILURE);
-        }
-
-        // just so you really know
-        if (rank == 0) {
-            std::cout << "Config File: " << bconfig.config_filename_abs()
-                      << std::endl
-                      << "Fields File: " << spacein << std::endl
-                      << bconfig << std::endl;
-        }
-        FILE* ff1 = fopen(spacein.c_str(), "r");
-        if (ff1 == NULL) {
-            // mainly for debugging MPI bugs
-            std::stringstream ss;
-            ss << spacein.c_str() << " failed to open for rank " << rank
-               << "\n";
-            throw std::runtime_error(ss.str().c_str());
-        }
-        fclose(ff1);
-        int exit_status = EXIT_SUCCESS;
-        BNS_XCTS<eos_t> solver(&bconfig,
-                               ns1_seq,
-                               ns2_seq,
-                               resolution,
-                               outputdir,
-                               rank);
-
-        auto launch = [](auto& solver,
-                         bool ignore_resinc = false,
-                         bool ignore_seq = false) {
-            int exit_status = EXIT_SUCCESS;
-            do {
-                // initial solution
-                solver.setup_syst();
-                solver.do_newton();
-
-                if (!ignore_resinc) {
-                    // Make sure final solution uses optimal domain decomposition
-                    solver.regrid();
-
-                    // resolve at current resolution
-                    solver.setup_syst();
-                    solver.do_newton();
-                }
-
-                // Obtain final resolution for the desired
-                // solution or the first solution in a sequence
-                // All remaining sequences will be computed
-                // at the final resolution only
-                // Note: only occurs if the last stage is NOROT_BC
-                while (!ignore_resinc && solver.increment_resolution() &&
-                       (exit_status != EXIT_FAILURE)) {
-                    // regrid to new resolution
-                    solver.regrid();
-
-                    // initial solution
-                    solver.setup_syst();
-                    exit_status = solver.do_newton();
-                }
-            } while (!ignore_seq);  // && solver.increment_seq());
-            return exit_status;
-        };
-
-        if (bconfig.set_stage(STAGES::PRE)) {
-            solver.set_solver_stage() = STAGES::PRE;
-            solver.set_stagename() = "PRE";
-            launch(solver, true, true);
-        }
-
-        if (bconfig.set_stage(STAGES::TOTAL)) {
-            solver.set_solver_stage() = STAGES::TOTAL;
-            solver.set_stagename() = "TOTAL";
-            launch(solver, false, true);
-        }
-
-        if (bconfig.set_stage(STAGES::TOTAL_BC)) {
-            solver.set_solver_stage() = STAGES::TOTAL_BC;
-            solver.set_stagename() = "TOTAL_BC";
-            launch(solver, false, true);
-        }
-
-        if (bconfig.set_stage(STAGES::ECC_RED)) {
-            solver.set_solver_stage() = STAGES::ECC_RED;
-            solver.set_stagename() = "ECC_RED";
-            launch(solver, false, true);
-        }
-        return exit_status;
-    };
+/// Solve with EOS eos_t (EOS dispatch of BNS_XCTS_solution_driver).
+template <class eos_t>
+struct solve_with_eos {
+    int operator()(
+        FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,
+        Parameter_sequence<FUKA_Config::BIN_PARAMS> const& resolution,
+        std::string const& outputdir,
+        int const rank) {
+        BNS_XCTS<eos_t> solver(&bconfig, resolution, outputdir, rank);
+        solver.solve_stages(solver_stages,
+                            stepping,
+                            [&](FUKA_Config::STAGES const stage) {
+                                return solve_stage(solver, stage);
+                            });
+        if (bconfig.control(FUKA_Config::CONTROLS::REFINE))
+            refinement::refine_solution(solver,
+                                        refinement::read_refinement_config(
+                                            bconfig),
+                                        outputdir);
+        return EXIT_SUCCESS;
+    }
 };
+}  // namespace BNS_XCTS_detail
 
-template <class config_t>
-int BNS_XCTS_solution_driver(config_t& bconfig,
-                             Parameter_sequence<BIN_PARAMS> const& resolution,
-                             bco_sequence<BCO_PARAMS, NODES> const& ns2_seq,
-                             bco_sequence<BCO_PARAMS, NODES> const& ns1_seq,
-                             std::string outputdir) {
-    int exit_status = 0;
+/**
+ * @brief Solve one BNS from its config (initial guess or previous solution)
+ * through its enabled stages in the order PRE, TOTAL, TOTAL_BC, HEADON,
+ * ECC_RED (FUKA_XCTS_Binary_base::solve_stages): TOTAL and HEADON step the
+ * resolution up to the final one or, without a step, regrid once at the
+ * same resolution after a solve; if neither is enabled, the last enabled
+ * stage steps the resolution. With CONTROLS::REFINE the final solution is
+ * refined (refinement::refine_solution). Collective.
+ *
+ * @param bconfig binary config; updated to the last solution (stages the
+ * solver does not have are disabled with a warning)
+ * @param resolution resolution sequence (BIN_RES)
+ * @param outputdir output directory (created if missing)
+ * @return EXIT_SUCCESS
+ * @throws Collective_error if no stage of the solver is enabled, refinement
+ * is requested for a star with inner shells (require_refinable_companions),
+ * the EOS type is unknown or the solution file of bconfig is missing
+ */
+inline int BNS_XCTS_solution_driver(
+    FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,
+    Parameter_sequence<FUKA_Config::BIN_PARAMS> const& resolution,
+    std::string outputdir) {
     int rank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    require_solver_stages(bconfig, "BNS_XCTS", BNS_XCTS_detail::solver_stages);
+    require_refinable_companions(bconfig, "BNS_XCTS", {false, false});
+    require_solution_file(bconfig, rank);
+    outputdir = prepare_outputdir(outputdir, rank);
 
-    using namespace Kadath::FUKA_EOS;
-
-    const std::string eos_type =
-        bconfig.template eos<std::string>(EOS_PARAMS::EOSTYPE, NODES::BCO1);
-
-    exit_status =
-        EOS_Function_Dispatcher::dispatch<launch_BHNS_solver>(bconfig,
-                                                              eos_type,
-                                                              rank,
-                                                              bconfig,
-                                                              resolution,
-                                                              ns2_seq,
-                                                              ns1_seq,
-                                                              outputdir);
-
-    return exit_status;
+    std::string const eos_type =
+        bconfig.eos<std::string>(FUKA_Config::EOS_PARAMS::EOSTYPE,
+                                 FUKA_Config::NODES::BCO1);
+    int const status = FUKA_EOS::EOS_Function_Dispatcher::dispatch<
+        BNS_XCTS_detail::solve_with_eos>(bconfig,
+                                         eos_type,
+                                         bconfig,
+                                         resolution,
+                                         outputdir,
+                                         rank);
+    MPI_Barrier(MPI_COMM_WORLD);
+    return status;
 }
 
-template <class config_t>
-config_t BNS_XCTS_sequence_setup(config_t& seqconfig, std::string outputdir) {
-    int rank = 0;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-
-    config_t bconfig =
-        binary_generate_sequence_config(seqconfig, {"ns", "ns"}, outputdir);
-
-    update_eos_parameters(seqconfig, bconfig, NODES::BCO1);
-    update_eos_parameters(seqconfig, bconfig, NODES::BCO2);
-
-    if (rank == 0)
-        bconfig.write_config();
-    return bconfig;
-}
-
-template <class Seq_t, class config_t>
-inline int BNS_XCTS_sequence(config_t& seqconfig,
-                             Seq_t const& seq,
-                             Parameter_sequence<BIN_PARAMS> const& resolution,
-                             bco_sequence<BCO_PARAMS, NODES> const& ns2_seq,
-                             bco_sequence<BCO_PARAMS, NODES> const& ns1_seq,
-                             std::string outputdir) {
-    int rank = 0, exit_status = EXIT_SUCCESS;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    // Initialize sequence variables
-    auto sequence_var_indices = seq.get_indices();
-    auto resolution_indices = resolution.get_indices();
-
-    auto const& dx = seq.step_size();
-
-    // Initialize full configurator
-    config_t base_config = BNS_XCTS_sequence_setup(seqconfig, outputdir);
-    base_config.set(resolution_indices) = resolution.init();
-
-#ifdef DEBUG
-    if (rank == 0) {
-        std::cout << seq << std::endl;
-        std::cout << resolution << std::endl;
-    }
-#endif
-
-    auto single_seq = [&](auto val) {
-        config_t bconfig = base_config;
-        if (seq.is_set())
-            bconfig.set(sequence_var_indices) = val;
-
-        if (bconfig.control(CONTROLS::SEQUENCES)) {
-            // Retain adot in case it is set from the start manually
-            auto const adot = bconfig.set(BIN_PARAMS::ADOT);
-
-            // Adot is deleted here
-            BNS_XCTS_setup_bin_config(bconfig);
-
-            // Reset ADOT
-            bconfig.set(BIN_PARAMS::ADOT) = adot;
-
-            // Generate initial guess
-            // FIXME Needs to be updated for DR
-            BNS_XCTS_setup_space(bconfig);
-        }
-
-        exit_status = BNS_XCTS_solution_driver(bconfig,
-                                               resolution,
-                                               ns2_seq,
-                                               ns1_seq,
-                                               outputdir);
-        return exit_status;
-    };
-
-    // Loop if a valid sequence is set
-    if (seq.is_set()) {
-        for (auto val = seq.init(); seq.loop_condition(val); val += dx) {
-            exit_status = single_seq(val);
-        }
-    } else {
-        exit_status = single_seq(0);
-    }
-    return exit_status;
+/**
+ * @brief Solve a sequence of BNSs (binary_sequence); stages the solver does
+ * not have are disabled with a warning before the first setup. Collective.
+ *
+ * @tparam seq_t parameter sequence type
+ * @param seqconfig sequence config
+ * @param seq parameter sequence
+ * @param resolution resolution sequence (BIN_RES)
+ * @param outputdir output directory
+ * @return exit status of the last solution
+ * @throws Collective_error if no stage of the solver is enabled or
+ * refinement is requested for a star with inner shells
+ * (require_refinable_companions), before anything is solved
+ */
+template <class seq_t>
+int BNS_XCTS_sequence(
+    FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& seqconfig,
+    seq_t const& seq,
+    Parameter_sequence<FUKA_Config::BIN_PARAMS> const& resolution,
+    std::string outputdir) {
+    using config_t = FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>;
+    require_solver_stages(seqconfig,
+                          "BNS_XCTS",
+                          BNS_XCTS_detail::solver_stages);
+    require_refinable_companions(seqconfig, "BNS_XCTS", {false, false});
+    return binary_sequence(
+        seqconfig,
+        seq,
+        resolution,
+        outputdir,
+        {"ns", "ns"},
+        {FUKA_Config::NODES::BCO1, FUKA_Config::NODES::BCO2},
+        [](config_t& c) { BNS_XCTS_setup_bin_config(c); },
+        [](config_t& c) { BNS_XCTS_setup_space(c); },
+        [&](config_t& c) {
+            return BNS_XCTS_solution_driver(c, resolution, outputdir);
+        });
 }
 
 /** @}*/
-}  // namespace FUKA_Solvers
-}  // namespace Kadath
+}  // namespace Kadath::FUKA_Solvers
