@@ -21,6 +21,7 @@
 #include <cmath>
 #include <memory>
 #include <numeric>
+#include "FUKA_Solvers/utilities/solver/collective_error.hpp"
 #include "config_bco.hpp"
 #include "configurator_boost.hpp"
 
@@ -49,6 +50,7 @@ class BIN_INFO {
    *
    * @param[input]  idx Index of the bco to be stored
    * @param[input]  bco_type String with the bco type (e.g NS, BH)
+   * @throws FUKA_Solvers::Collective_error for a type without a BCO class
    */
 
     void init_bco(const int idx, const std::string bco_type) {
@@ -60,10 +62,8 @@ class BIN_INFO {
                 BCOS[idx] = std::make_unique<BCO_NS_INFO>();
                 break;
             default:
-                std::cerr << "Static switch not defined for " << bco_type
-                          << std::endl;
-                std::_Exit(EXIT_FAILURE);
-                break;
+                throw FUKA_Solvers::Collective_error(
+                    "unknown compact object type " + bco_type);
         }
     }
 
@@ -175,11 +175,11 @@ class BIN_INFO {
    */
     void read_params(Tree& bin_tree) {
         // Read-in strictly binary related parameters
-        read_keys(bin_map, bin_params, bin_tree);
+        FUKA_Config_Utils::read_keys(bin_map, bin_params, bin_tree);
 
         // Determine BCO types based on branch node names
         std::array<std::string, 2> tmp_ary;
-        get_branch_nodes(MBCO, tmp_ary, bin_tree, true);
+        FUKA_Config_Utils::get_branch_nodes(MBCO, tmp_ary, bin_tree, true);
 
         // Temporary index used to iterate over BCO pointers
         int tidx = 0;
@@ -222,7 +222,9 @@ class BIN_INFO {
    */
     Tree return_branch() {
         Tree branch;
-        branch.put_child(node_t, build_branch<Tree>(MBIN_PARAMS, bin_params));
+        branch.put_child(node_t,
+                         FUKA_Config_Utils::build_branch<Tree>(MBIN_PARAMS,
+                                                               bin_params));
         branch.add_child(node_t + "." + get_name_string(BCO1),
                          BCOS[BCO1]->return_branch());
         branch.add_child(node_t + "." + get_name_string(BCO2),
@@ -259,6 +261,11 @@ class BIN_INFO {
    * @param[output] bin_map binary stages map
    */
     const auto& get_stage_map() const { return bin_stages; }
+
+    /* BIN_INFO::update_legacy_stages
+   * Binary stage names are current: nothing to map.
+   */
+    void update_legacy_stages(std::array<bool, NUM_STAGES>& /*stages*/) const {}
 
     void set_stage_map(const std::map<std::string, STAGES>& _stages) {
         bin_stages = _stages;

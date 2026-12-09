@@ -30,7 +30,6 @@
 
 namespace Kadath {
 namespace FUKA_pyTools {
-using namespace Kadath::FUKA_Config;
 
 /** @defgroup pyConfigurator
  * @ingroup Configurator
@@ -171,7 +170,7 @@ struct Configurator_reader_t {
     config_t bconfig;
 };
 
-using bin_config_t = kadath_config_boost<BIN_INFO>;
+using bin_config_t = FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>;
 
 /**
  * @brief Binary specialization Configurator reader
@@ -182,19 +181,19 @@ struct bin_Configurator_reader_t : Configurator_reader_t<bin_config_t> {
         : Configurator_reader_t(filename_) {
         // Base constructor only extracts binary parameters
         // Here we add the seperate configurations for each compact object
-        if (bconfig.get_name_string(BCO1)[0] == 'n')
-            add_dict<true>(BCO1);
+        if (bconfig.get_name_string(FUKA_Config::BCO1)[0] == 'n')
+            add_dict<true>(FUKA_Config::BCO1);
         else
-            add_dict(BCO1);
+            add_dict(FUKA_Config::BCO1);
 
-        if (bconfig.get_name_string(BCO2)[0] == 'n')
-            add_dict<true>(BCO2);
+        if (bconfig.get_name_string(FUKA_Config::BCO2)[0] == 'n')
+            add_dict<true>(FUKA_Config::BCO2);
         else
-            add_dict(BCO2);
+            add_dict(FUKA_Config::BCO2);
     }
 };
 
-using ns_config_t = kadath_config_boost<BCO_NS_INFO>;
+using ns_config_t = FUKA_Config::kadath_config_boost<FUKA_Config::BCO_NS_INFO>;
 
 /**
  * @brief Neutron star specialization Configurator reader

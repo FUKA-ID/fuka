@@ -167,6 +167,7 @@ const std::map<std::string, STAGES> MSTAGE = {
     {"vel_pot_only", VEL_POT_ONLY},  // Depricate
     {"ecc_red", ECC_RED},
     {"binary_boost", BIN_BOOST},
+    {"linboost", LINBOOST},
     {"testing", TESTING},
     {"headon", HEADON}};
 
@@ -193,10 +194,11 @@ const std::map<std::string, STAGES> MBHNSSTAGE = {
 };
 const std::map<std::string, STAGES> MBHSTAGE = {
     {"total_bc", TOTAL_BC},
+    {"linboost", LINBOOST},
 };
 const std::map<std::string, STAGES> MNSSTAGE = {
     {"norot_bc", NOROT_BC},
-    {"total_bc", UNIFORM_ROT},
+    {"uniform_rotation", UNIFORM_ROT},
 };
 const std::map<std::string, STAGES> M2DNSSTAGE = {
     {"norot_bc", NOROT_BC},
@@ -217,6 +219,8 @@ const std::map<std::string, CONTROLS> MCONTROLS_READ = {
     {"centralized_cos", SAVE_COS},  ///< Save CO solutions to a central location
     {"new_initial_data", NEW_ID},  ///< Import using a new ID format - DEPRECATE
     {"use_iso_solver", USE_ISO_SOLVER},  ///< Use the ISO solver for NSs
+    {"refine", REFINE},  ///< Solution-driven refinement after the last stage
+    {"refined_layout", REFINED_LAYOUT},  ///< Layout written by the refinement
 };
 
 const std::map<std::string, CONTROLS> MCONTROLS = {
@@ -228,6 +232,8 @@ const std::map<std::string, CONTROLS> MCONTROLS = {
     {"resolve", RESOLVE},  ///<Force resolve of ID even if a checkpoint exists
     {"centralized_cos", SAVE_COS},  ///< Save CO solutions to a central location
     {"use_iso_solver", USE_ISO_SOLVER},  ///< Use the ISO solver for NSs
+    {"refine", REFINE},  ///< Solution-driven refinement after the last stage
+    {"refined_layout", REFINED_LAYOUT},  ///< Layout written by the refinement
 };
 const std::array<CONTROLS, NUM_CONTROLS> CONTROLS_ARY =
     make_enum_range<CONTROLS, NUM_CONTROLS>();
@@ -236,6 +242,28 @@ const std::map<std::string, SEQ_SETTINGS> MSEQ_SETTINGS = {
     {"solver_precision", PREC},  ///< Threshold for a converged solution
     {"solver_max_iterations", MAX_ITER},
     {"initial_resolution", INIT_RES},
+    {"max_resolution", MAX_RES},       ///< Largest order of the refinement
+    {"refine_tolerance", REFINE_TOL},  ///< Spectral tail tolerance
+    {"refine_accept_factor", REFINE_ACCEPT},  ///< Constraint growth limit
+    {"refine_max_passes", REFINE_PASSES},     ///< Refinement passes
+    {"refine_min_gain", REFINE_MIN_GAIN},     ///< Gain needed for a jump
+    {"refine_samples", REFINE_SAMPLES},       ///< Sample points per domain
+    {"refine_stall_gain", REFINE_STALL},  ///< Stall factor of the refinement
+    {"refine_stall_low",
+     REFINE_STALL_LOW},  ///< Lenient stall factor (Gibbs-limited, low orders)
+    {"refine_strict_from",
+     REFINE_STRICT_FROM},  ///< Order from which the stall rule is strict
+    {"refine_q_gibbs",
+     REFINE_Q_GIBBS},  ///< Gibbs-limited below this spectral exponent
+    {"refine_slow_decay", REFINE_SLOW_DECAY},  ///< Slow-decay threshold
+    {"refine_constraint_tol",
+     REFINE_CONSTRAINT_TOL},  ///< Relative constraint that asks for refinement
+    {"max_angular_resolution",
+     MAX_ANGULAR_RES},  ///< Largest angular order of the refinement
+    {"max_shell_resolution",
+     MAX_SHELL_RES},  ///< Largest radial order of a splittable shell
+    {"refine_min_split_ratio",
+     REFINE_MIN_SPLIT_RATIO},  ///< Thinnest half of a split shell (radius ratio)
 };
 
 const std::map<std::string, STAGES> MKSBHSTAGE = {
@@ -250,6 +278,7 @@ const std::map<std::string, CONTROLS> MMIN_CONTROLS = {
     {"fixed_lapse", USE_FIXED_LAPSE},  ///< Use fixed lapse BC on black holes
     {"centralized_cos", SAVE_COS},  ///< Save CO solutions to a central location
     {"use_iso_solver", USE_ISO_SOLVER},  ///< Use the ISO solver for NSs
+    {"refine", REFINE},  ///< Solution-driven refinement after the last stage
 };
 
 const std::map<std::string, DIFFROT_PARAMS> MDIFFROT_PARAMS = {
