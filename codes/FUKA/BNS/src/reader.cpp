@@ -1,24 +1,13 @@
-/*
- * Copyright 2021
+/**
+ * @file reader.cpp
+ * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @brief Reader of binary neutron star initial data (orbiting or head-on):
+ * prints the solution's quantities.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- * L. Jens Papenfort <papenfort@th.physik.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "EOS/EOS.hh"
@@ -32,6 +21,8 @@
 
 #include <iostream>
 #include <numeric>
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 
 using namespace Kadath;
 using namespace Kadath::Margherita;
@@ -225,11 +216,11 @@ struct bns_reader {
         if (!std::isnan(bconfig.set(ADOT))) {
             syst.add_cst("adot", bconfig(ADOT));
             syst.add_cst("r", CART);
-            syst.add_def("comr^i = r^i - xaxis * ex^i + yaxis * ey^i");
+            syst.add_def("comr^i = r^i + xaxis * ex^i - yaxis * ey^i");
             eccstr += " + adot * comr^i";
         }
         std::string omegastr{"omega^i = bet^i + ome * Morb^i" + eccstr};
-        syst.add_def("Morb^i = mg^i + xaxis * ey^i");
+        syst.add_def("Morb^i = mg^i + xaxis * ey^i + yaxis * ex^i");
         syst.add_def(omegastr.c_str());
 
         // normalized derivative of the enthalpy along binary axis
@@ -242,13 +233,14 @@ struct bns_reader {
             "Ntilde");
 
         // integrant of the ADM linear momentum at infinity
-        syst.add_def(ndom - 1, "intPx = A_i^j * ex_j * einf^i");
-        syst.add_def(ndom - 1, "intPy = A_i^j * ey_j * einf^i");
-        syst.add_def(ndom - 1, "intPz = A_i^j * ez_j * einf^i");
+        syst.add_def(ndom - 1, "intPx = A_i^j * ex_j * einf^i / 2. / 4piG");
+        syst.add_def(ndom - 1, "intPy = A_i^j * ey_j * einf^i / 2. / 4piG");
+        syst.add_def(ndom - 1, "intPz = A_i^j * ez_j * einf^i / 2. / 4piG");
 
-        // definitions from https://arxiv.org/abs/1506.01689
+        // definitions from https://arxiv.org/abs/1506.01689; x with the sign
+        // of the config's COM (center of mass at x = -COM)
         syst.add_def(ndom - 1,
-                     "intCOMx = 3. / 2. / 4piG * P^4 * ex_i * einf^i");
+                     "intCOMx = -3. / 2. / 4piG * P^4 * ex_i * einf^i");
         syst.add_def(ndom - 1,
                      "intCOMy = 3. / 2. / 4piG * P^4 * ey_i * einf^i");
         syst.add_def(ndom - 1,
@@ -453,10 +445,6 @@ struct bns_reader {
             }
         };
 
-        auto res_r = space.get_domain(0)->get_nbr_points()(0);
-        auto res_t = space.get_domain(0)->get_nbr_points()(1);
-        auto res_p = space.get_domain(0)->get_nbr_points()(2);
-
         // string to identify the stars
         std::array<std::string, 2> ns_str{" NS_MINUS ", " NS_PLUS "};
         ary_i bounds{space.NS2 - 1, space.OUTER - 1};
@@ -488,7 +476,8 @@ struct bns_reader {
             print_vec(mb_distro[i]);
             std::cout
                 << ")\n"
-                << FORMAT1 << "Isolated ADM Mass = " << bconfig(MADM, BCO) << "\n"
+                << FORMAT1 << "Isolated ADM Mass = " << bconfig(MADM, BCO)
+                << "\n"
                 << FORMAT1 << "Quasi-local Madm = " << ql_madm[i]
                 << " Diff:" << std::fabs(1. - ql_madm[i] / bconfig(MADM, BCO))
                 << std::endl
@@ -496,10 +485,10 @@ struct bns_reader {
                 << FORMAT1 << "Quasi-local S = " << ql_spin[i]
                 << std::endl
                 // dimensionless spin (constant, given by the imported single star!)
-                // angular frequency paramter of the star, describing the magnitude of the spin component of the velocity field
-                << FORMAT1
-                << "Chi = " << ql_spin[i] / bconfig(MADM, BCO) / bconfig(MADM, BCO)
-                << " [" << bconfig(CHI, BCO) << "]\n"
+                // angular frequency parameter of the star, describing the magnitude of the spin component of the velocity field
+                << FORMAT1 << "Chi = "
+                << ql_spin[i] / bconfig(MADM, BCO) / bconfig(MADM, BCO) << " ["
+                << bconfig(CHI, BCO) << "]\n"
                 << FORMAT1 << "Omega = " << bconfig(OMEGA, BCO)
                 << std::endl
                 // location of the maximal density (and compared to the nucleus' center)
@@ -530,8 +519,8 @@ struct bns_reader {
         // mass ratio, ratio of the ADM masses at infinity
         std::cout
             << header + " Binary " + header + '\n'
-            << FORMAT1 << std::fixed << "RES = " << "[" << res_r << "," << res_t
-            << "," << res_p << "]\n"
+            << FORMAT1 << std::fixed
+            << "ORDERS = " << bco_utils::space_resolution(space) << "\n"
             << FORMAT1 << "Q = " << M2 / M1
             << std::endl
             // distance between the stellar centers, defined at the setup stage
@@ -576,23 +565,30 @@ struct bns_reader {
     }
 };
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     // usage information
     if (argc < 2) {
         std::cerr << "Usage: ./reader /<path>/<str: BNS ID basename>.info "
                   << std::endl;
-        std::cerr << "e.g. ./reader converged.TOTAL_BC.9.info" << std::endl;
-        std::_Exit(EXIT_FAILURE);
+        std::cerr << "e.g. ./reader BNS_TOTAL_BC.apr4.30.2.0.0.2.8.q1.r09.info"
+                  << std::endl;
+        return EXIT_FAILURE;
     }
 
     // read the configuration
     std::string in_filename = argv[1];
+    Kadath::FUKA_Solvers::require_file(in_filename, "config file");
     kadath_config_boost<BIN_INFO> bconfig(in_filename);
+    Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
 
     // setup the eos
-    EOS_initialize::init(bconfig, NODES::BCO1);
+    Kadath::FUKA_Solvers::init_eos(bconfig, NODES::BCO1);
     const std::string eos_type = bconfig.eos<std::string>(EOSTYPE, BCO1);
     EOS_Function_Dispatcher::dispatch<bns_reader>(bconfig, eos_type, bconfig);
 
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

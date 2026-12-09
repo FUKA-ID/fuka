@@ -1,28 +1,19 @@
-/*
- * Copyright 2021
+/**
+ * @file reader.cpp
+ * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @brief Reader of binary black hole initial data: prints the solution's
+ * quantities.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- * L. Jens Papenfort <papenfort@th.physik.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include <iostream>
 #include <numeric>
 #include "Configurator/config_binary.hpp"
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "kadath_bin_bh.hpp"
@@ -35,12 +26,13 @@ using ary_i = std::array<int, 2>;
 
 double M2km = 1.4769994423016508;
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     if (argc < 2) {
         std::cerr << "Usage: ./reader /<path>/<str: BBH ID basename>.info "
                   << std::endl;
-        std::cerr << "Ex: ./reader converged.TOTAL_BC.9.info" << std::endl;
-        std::_Exit(EXIT_FAILURE);
+        std::cerr << "Ex: ./reader BBH_TOTAL_BC.10.0.0.1.q1.r09.info"
+                  << std::endl;
+        return EXIT_FAILURE;
     }
     int output = 0;
     if (argv[2] != 0x0)
@@ -48,7 +40,9 @@ int main(int argc, char** argv) {
 
     //Name of config.info file
     std::string in_filename = argv[1];
+    Kadath::FUKA_Solvers::require_file(in_filename, "config file");
     kadath_config_boost<BIN_INFO> bconfig(in_filename);
+    Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
 
     std::string in_spacefile = bconfig.space_filename();
 
@@ -106,7 +100,7 @@ int main(int argc, char** argv) {
 
     syst.add_def("Morb^i = mg^i + xaxis * ey^i + yaxis * ex^i");
     syst.add_def("Ntilde = N / P^6");
-    syst.add_def("comr^i = r^i - xaxis * ex^i + yaxis * ey^i");
+    syst.add_def("comr^i = r^i + xaxis * ex^i - yaxis * ey^i");
     syst.add_def("B^i = bet^i + ome * Morb^i + adot * comr^i");
 
     syst.add_def(
@@ -201,10 +195,6 @@ int main(int argc, char** argv) {
     double Pz =
         outer_dom->integ(syst.give_val_def("intPz")()(ndom - 1), OUTER_BC);
 
-    auto res_r = space.get_domain(0)->get_nbr_points()(0);
-    auto res_t = space.get_domain(0)->get_nbr_points()(1);
-    auto res_p = space.get_domain(0)->get_nbr_points()(2);
-
     //print useful data without headers in a row.
     if (output == 2) {
         std::cout << bconfig(BIN_RES) << "," << bconfig(DIST) << ",";
@@ -223,7 +213,7 @@ int main(int argc, char** argv) {
                   << "," << mch * bconfig(GOMEGA) << "," << e_bind / mu << ","
                   << Jinf / mu / mirr << "," << bconfig(DIST) / mch << ","
                   << bconfig(MCH, BCO2) / bconfig(MCH, BCO1) << std::endl;
-        std::_Exit(EXIT_SUCCESS);
+        return EXIT_SUCCESS;
     }
 
 #define FORMAT1                                                       \
@@ -280,8 +270,8 @@ int main(int argc, char** argv) {
                   << lapsemax << "]\n"
                   << FORMAT1 << " PSI = " << "[" << confmin << ", " << confmax
                   << "]\n"
-                  << FORMAT1 << "Mirr = " << mirrs[i] << "[" << bconfig(MIRR, BCO)
-                  << "]\n"
+                  << FORMAT1 << "Mirr = " << mirrs[i] << "["
+                  << bconfig(MIRR, BCO) << "]\n"
                   << FORMAT1 << "Mch = " << mchs[i] << "[" << bconfig(MCH, BCO)
                   << "]\n"
                   << FORMAT1 << "Chi = " << chis[i] << "[" << bconfig(CHI, BCO)
@@ -290,8 +280,8 @@ int main(int argc, char** argv) {
                   << FORMAT << "Omega = " << bconfig(OMEGA, BCO) << "\n";
     }
     std::cout << header + " Binary " + header + '\n'
-              << FORMAT1 << std::fixed << "RES = " << "[" << res_r << ","
-              << res_t << "," << res_p << "]\n"
+              << FORMAT1 << std::fixed
+              << "ORDERS = " << bco_utils::space_resolution(space) << "\n"
               << FORMAT1 << "Q = " << M2 / M1 << std::endl
               << FORMAT1 << std::setprecision(2)
               << "Separation = " << bconfig(DIST) << " [" << bconfig(DIST) / mch
@@ -317,4 +307,8 @@ int main(int argc, char** argv) {
               << FORMAT << "A-COMz = " << COMz << std::endl;
 
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

@@ -1,39 +1,30 @@
-/*
- * Copyright 2023
+/**
+ * @file solve.cpp
+ * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @brief NS_isotropic solver code for rotating neutron stars in quasi-isotropic
+ * coordinates (2D): writes an example config or solves the star or sequence
+ * of a config.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- * L. Jens. Papenfort
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "EOS/FUKA_EOS_Utilities.hh"
-#include "FUKA_Solvers/utilities/solver_startup.hpp"
-#include "FUKA_Solvers/utilities/solver_utilities.hpp"
-#include "Solvers/ns_isotropic/ns_isotropic_driver.hpp"
-#include "Solvers/sequences/ns_sequence.hpp"
-#include "Solvers/sequences/parameter_sequence.hpp"
-#include "Solvers/sequences/sequence_utilities.hpp"
+#include <stdexcept>
+
+#include "FUKA_Solvers/NS_isotropic/ns_isotropic_driver.hpp"
+#include "FUKA_Solvers/utilities/sequences/ns_sequence.hpp"
+#include "FUKA_Solvers/utilities/sequences/parameter_sequence.hpp"
+#include "FUKA_Solvers/utilities/sequences/sequence_utilities.hpp"
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_startup.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 #include "mpi.h"
 
 using namespace Kadath::FUKA_Config;
 using namespace Kadath::FUKA_Solvers;
-using namespace Kadath::FUKA_EOS;
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     int rc = MPI_Init(&argc, &argv);
     if (rc != MPI_SUCCESS) {
         cerr << "Error starting MPI" << endl;
@@ -70,18 +61,14 @@ int main(int argc, char** argv) {
     } else {
         // We now have to assume bconfig is a minimal config
         // that contains sequences _init/_final
-        bconfig.open_config();
+        run_on_every_rank("reading the config", [&] { bconfig.open_config(); });
         bconfig.control(CONTROLS::SEQUENCES) = InitSolver::setup_first;
-        EOS_initialize::init(bconfig);
+        Kadath::FUKA_Solvers::init_eos(bconfig);
 
         auto tree = bconfig.get_config_tree();
-        auto N = number_of_sequences(tree, MBCO_PARAMS, "ns");
-        if (N > 1) {
-            if (rank == 0) {
-                std::cerr << "Only sequences along one component is allowed.\n";
-                std::_Exit(EXIT_FAILURE);
-            }
-        }
+        if (number_of_sequences(tree, MBCO_PARAMS, "ns") > 1)
+            throw Collective_error(
+                "only one parameter can be varied in a sequence");
 
         auto resolution =
             parse_seq_tree(tree, "ns", "res", BCO_PARAMS::BCO_RES);
@@ -97,7 +84,8 @@ int main(int argc, char** argv) {
                                 InitSolver::outputdir,
                                 &seq);
         } else {
-            auto [branch_name, key, val] = find_leaf(tree, "N");
+            auto [branch_name, key, val] =
+                Kadath::FUKA_Config_Utils::find_leaf(tree, "N");
             if (!key.empty())
                 seq.set_N(std::stoi(val));
 
@@ -109,4 +97,8 @@ int main(int argc, char** argv) {
     }
     MPI_Finalize();
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

@@ -1,24 +1,13 @@
-/*
- * Copyright 2021
+/**
+ * @file reader.cpp
+ * @author Samuel Tootle (sdtootle@gmail.com)
+ * @brief Reader of black hole - neutron star initial data: prints the
+ * solution's quantities.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
  */
 #include "EOS/EOS.hh"
 #include "EOS/FUKA_EOS_Utilities.hh"
@@ -31,6 +20,8 @@
 
 #include <iostream>
 #include <numeric>
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 using namespace Kadath;
 using namespace Kadath::FUKA_Config;
 using namespace Kadath::FUKA_EOS;
@@ -370,9 +361,6 @@ struct reader_output {
 
         int nshells1 = space.ADAPTEDNS - space.NS - 1;
         int nshells2 = space.OUTER - (space.BH + 2) - 1;
-        auto res_r = space.get_domain(0)->get_nbr_points()(0);
-        auto res_t = space.get_domain(0)->get_nbr_points()(1);
-        auto res_p = space.get_domain(0)->get_nbr_points()(2);
         std::string header(22, '#');
         std::cout << header + " Neutron Star " + header + "\n";
         std::cout << FORMAT1 << "Center_COM = " << "(" << NS_x_com
@@ -408,7 +396,7 @@ struct reader_output {
             << FORMAT1 << "Chi = " << ql_spinns / Madm1 / Madm1 << " ["
             << bconfig(CHI, BCO1)
             << "]\n"
-            // angular frequency paramter of the star, describing the magnitude of
+            // angular frequency parameter of the star, describing the magnitude of
             // the spin component of the velocity field
             << FORMAT1 << "Omega = " << bconfig(OMEGA, BCO1) << std::endl
             << FORMAT1 << "Local P_y = " << NS_py << std::endl
@@ -458,9 +446,9 @@ struct reader_output {
         auto Mtot = M1 + M2;
         std::cout
             << header + " Binary " + header + "\n"
-            << FORMAT1 << std::fixed << "RES = " << "[" << res_r << "," << res_t
-            << "," << res_p
-            << "]\n"
+            << FORMAT1 << std::fixed
+            << "ORDERS = " << bco_utils::space_resolution(space)
+            << "\n"
             // mass ratio, ratio of the ADM masses at infinity
             << FORMAT1 << "Q = " << M2 / M1 << std::endl
             << FORMAT1
@@ -507,21 +495,24 @@ struct reader_output {
     }
 };
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
 
     if (argc < 2) {
         std::cerr << "Usage: ./reader /<path>/<str: BHNS ID basename>.info "
                   << std::endl;
-        std::cerr << "Ex: ./reader converged.TOTAL_BC.9.info" << std::endl;
-        std::_Exit(EXIT_FAILURE);
+        std::cerr << "Ex: ./reader BHNS_TOTAL_BC.apr4.35.0.0.2.36.q1.r09.info"
+                  << std::endl;
+        return EXIT_FAILURE;
     }
 
     // Name of config.info file
     std::string in_filename = argv[1];
+    Kadath::FUKA_Solvers::require_file(in_filename, "config file");
     kadath_config_boost<BIN_INFO> bconfig(in_filename);
+    Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
 
     // setup the EOS
-    EOS_initialize::init(bconfig, NODES::BCO1);
+    Kadath::FUKA_Solvers::init_eos(bconfig, NODES::BCO1);
     const std::string eos_type =
         bconfig.eos<std::string>(EOS_PARAMS::EOSTYPE, NODES::BCO1);
     EOS_Function_Dispatcher::dispatch<reader_output>(bconfig,
@@ -529,4 +520,8 @@ int main(int argc, char** argv) {
                                                      bconfig);
 
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

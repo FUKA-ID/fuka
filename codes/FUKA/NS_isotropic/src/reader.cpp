@@ -1,25 +1,14 @@
-/*
- * Copyright 2021
+/**
+ * @file reader.cpp
+ * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @brief Reader of quasi-isotropic neutron star initial data: prints the
+ * solution's quantities.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- * L. Jens Papenfort <papenfort@th.physik.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
+ */
 // FUKA includes
 #include "Configurator/config_bco.hpp"
 #include "EOS/EOS.hh"
@@ -37,6 +26,8 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 
 using namespace Kadath;
 using namespace Kadath::FUKA_Config;
@@ -161,10 +152,10 @@ void reader_2d_diffrot(config_t bconfig) {
             // in the star the constraint equations are sourced by the matter
             case 0:
             case 1:
-                // sources rescaled by p/rho as in Papenfort2021
-                syst.add_def(
-                    d,
-                    "E = Wsq * (press * h - Wsq * press * delta / Wsq)");
+                // sources rescaled by delta = p / rho as in the solver
+                // (ns_isotropic_*_stages.cpp; arXiv:2103.09911):
+                // E = delta (rho h W^2 - p) = p h W^2 - delta p
+                syst.add_def(d, "E = Wsq * press * h - press * delta");
                 syst.add_def(d, "Srrtt = press * delta");
                 syst.add_def(d, "Spp = delta * press * (1 + Usq) + E * Usq");
                 syst.add_def(d, "S = 2 * Srrtt + Spp");
@@ -194,13 +185,6 @@ void reader_2d_diffrot(config_t bconfig) {
                 // first integral of the euler equation for a static, non-rotating star, i.e. a TOV
                 syst.add_def(d, "firstint = H + log(N) - 0.5 * log(Wsq)");
 
-                syst.add_def(
-                    d,
-                    "GRV2 = divrsint(2 * 4piG * A^2 * Spp"
-                    " + delta * 3 * multrsint(multrsint(B^2)) / 4 / N^2 * "
-                    "scal(grad(w), grad(w))"
-                    " - delta * scal(grad(nu), grad(nu))) / 2");
-
                 // syst.add_def(d, "lam3 = 4piG * (3 * press + (edens + press) * Usq * Wsq) * A^2 * B");
                 break;
             // outside the matter is absent and the sources are zero
@@ -208,10 +192,6 @@ void reader_2d_diffrot(config_t bconfig) {
                 // syst.add_def(d, "eqnu = lap(nu) + scal(grad(nu), grad(lapAterm))") ;
                 syst.add_def(d, "DDA = -delta * scal(grad(nu), grad(nu))");
                 syst.add_def(d, "intDDA = - lap2(A) * 2 / 4piG");
-                syst.add_def(
-                    d,
-                    "GRV2 = divrsint(3 * multrsint(multrsint(B^2)) / 4 / N^2 * "
-                    "scal(grad(w), grad(w)) - scal(grad(nu), grad(nu))) / 2");
                 break;
         }
     }
@@ -237,10 +217,6 @@ void reader_2d_diffrot(config_t bconfig) {
     Scalar intMb(syst.give_val_def("intMb")());
     intMb.coef_i();
 
-    double GRV2 = 0;
-    Scalar intGRV2(syst.give_val_def("GRV2")());
-    intGRV2.coef_i();
-
     double T_integral = 0.0;
     Scalar Tint = syst.give_val_def("intT")();
 
@@ -265,20 +241,16 @@ void reader_2d_diffrot(config_t bconfig) {
         // that we can assert that P/rho on the boundary is zero
         Val_domain J(intJV(i));
         Val_domain Porho(P_o_rho(i));
-        Val_domain GRV2_vd(intGRV2(i));
 
         Index pos(space.get_domain(i)->get_nbr_points());
         Val_domain J_o_Porho(J);
         do {
             double j = J(pos);
             double porho = Porho(pos);
-            double grv2_val = GRV2_vd(pos);
             if (std::fabs(porho) <= 1e-15) {
                 J_o_Porho.set(pos) = 0.;
-                // GRV2_vd.set(pos) = 0.;
             } else {
                 J_o_Porho.set(pos) = j / porho;
-                // GRV2_vd.set(pos) = grv2_val / porho;
             }
         } while (pos.inc());
         VJadm += J_o_Porho.integ_volume();
@@ -286,19 +258,8 @@ void reader_2d_diffrot(config_t bconfig) {
         T_integral += Tint(i).integ_volume();
         J_vintegral += Jvol(i).integ_volume();
         eps_integral += epsint(i).integ_volume();
-        double tmp = GRV2_vd.integ_volume();
-        cout << i << ": " << tmp << '\n';
-        GRV2 += tmp;
     }
 
-    intGRV2.coef_i();
-    for (int i = 2; i < ndom; ++i) {
-        auto tmp = intGRV2(i).integ_volume();
-        cout << i << ": " << tmp << '\n';
-        GRV2 += tmp;
-    }
-
-    cout << "GRV2: " << GRV2 << '\n';
     // cout << "LAM3: " << LAM3 << '\n';
 
     Val_domain integMadm(syst.give_val_def("intMadmFULL")()(ndom - 1));
@@ -357,11 +318,9 @@ void reader_2d_diffrot(config_t bconfig) {
         }
     };
 
-    auto res_r = space.get_domain(0)->get_nbr_points()(0);
-    auto res_t = space.get_domain(0)->get_nbr_points()(1);
-
     // output to stdout
-    std::cout << FORMAT << "RES = " << "[" << res_r << "," << res_t << "]\n"
+    std::cout << FORMAT << "ORDERS = " << bco_utils::space_resolution(space)
+              << "\n"
               << FORMAT << "Coord R_IN = " << rin1 << std::endl
               << FORMAT << "Coord R = " << "[" << rmin << ", " << rmax << "]\n";
     std::cout << FORMAT << "Coord R_OUT = "
@@ -497,18 +456,12 @@ void reader_2d_norot(config_t bconfig) {
                 // first integral of the euler equation for a static, non-rotating star, i.e. a TOV
                 syst.add_def(d, "firstint = H + log(N)");
 
-                syst.add_def(d,
-                             "GRV2 = divrsint(2 * 4piG * A^2 * Spp"
-                             " - delta * scal(grad(nu), grad(nu))) / 2");
-
                 break;
             // outside the matter is absent and the sources are zero
             default:
                 syst.add_eq_full(d, "H = 0");
                 syst.add_def(d, "DDA = -delta * scal(grad(nu), grad(nu))");
                 syst.add_def(d, "intDDA = - lap2(A) * 2 / 4piG");
-                syst.add_def(d,
-                             "GRV2 = divrsint(scal(grad(nu), grad(nu))) / 2");
 
                 syst.add_def(d,
                              "eqnu = lap(nu) + scal(grad(nu), grad(lapAterm))");
@@ -574,11 +527,9 @@ void reader_2d_norot(config_t bconfig) {
         }
     };
 
-    auto res_r = space.get_domain(0)->get_nbr_points()(0);
-    auto res_t = space.get_domain(0)->get_nbr_points()(1);
-
     // output to stdout
-    std::cout << FORMAT << "RES = " << "[" << res_r << "," << res_t << "]\n"
+    std::cout << FORMAT << "ORDERS = " << bco_utils::space_resolution(space)
+              << "\n"
               << FORMAT << "Coord R_IN = " << rin1 << std::endl
               << FORMAT << "Coord R = " << "[" << rmin << ", " << rmax << "]\n";
     std::cout << FORMAT << "Coord R_OUT = "
@@ -623,24 +574,32 @@ struct reader_select {
     }
 };
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     // expecting a configuration file on execution
     if (argc < 2) {
         std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
-        std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
-        std::_Exit(EXIT_FAILURE);
+        std::cerr << "e.g. ./reader "
+                     "NS_ISO_UNIFORM_ROT.togashi.madm.2.chi.0.4.s0.r11.info"
+                  << endl;
+        return EXIT_FAILURE;
     }
 
     // load the configuration
     std::string ifilename{argv[1]};
+    Kadath::FUKA_Solvers::require_file(ifilename, "config file");
     kadath_config_boost<BCO_NS_INFO> bconfig(ifilename);
+    Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
 
     // setup the EOS
-    EOS_initialize::init(bconfig);
+    Kadath::FUKA_Solvers::init_eos(bconfig);
     const std::string eos_type = bconfig.eos<std::string>(EOSTYPE);
     EOS_Function_Dispatcher::dispatch<reader_select>(bconfig,
                                                      eos_type,
                                                      bconfig);
 
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

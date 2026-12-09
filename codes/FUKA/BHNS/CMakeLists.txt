@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.16...3.31)
 project(myproject)
 
 include ($ENV{HOME_KADATH}/Cmake/CMakeExec.cmake)
