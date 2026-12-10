@@ -154,6 +154,10 @@ half now holds them.
 - A point that was in a matter domain of the layout it was drawn in and now lies outside the matter domains, or the
   reverse, is skipped. The stellar surface moves between resolutions, and the matter terms would otherwise mix into
   the vacuum norms.
+- A point that lies in an excised domain of the evaluated space (the solver's `excised_domains()`: inside a horizon,
+  where the metric fields are held at zero) is skipped. The excision radius is an unknown of the BH systems and moves
+  between layouts; a horizon that moved outwards would otherwise take in edge points next to it, where P = N = 0
+  makes the constraints 0 / 0.
 - Non-finite values are counted per region and left out of the norms.
 
 **MPI.** The points are dealt out over the ranks (every `nproc`-th point per rank). The norms are combined with `MPI_Allreduce`, so every rank holds

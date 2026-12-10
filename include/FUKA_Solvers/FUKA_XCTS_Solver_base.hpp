@@ -44,8 +44,8 @@ namespace Kadath::FUKA_Solvers {
  * Derived solvers own their solution fields, implement the virtual interface
  * of FUKA_Solver_base and of the refinement (refinement::refine_solution:
  * has_layout, layout_of_space, refinement_domains, refinement_fields,
- * refinement_scale_groups, constraint_matter, refinement_globals,
- * write_layout_solution) and list the members a revert needs in the static
+ * refinement_scale_groups, excised_domains, constraint_matter,
+ * refinement_globals, write_layout_solution) and list the members a revert needs in the static
  * `snapshot_members()`, the space first (see
  * utilities/solver/solution_snapshot.hpp).
  *
@@ -234,6 +234,11 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
     /// Scale group of each refinement field (fields of a group share the
     /// normalization of their spectra; the shift components share one).
     [[nodiscard]] virtual std::vector<int> refinement_scale_groups() const = 0;
+
+    /// Domains inside an excision surface, where the metric fields are held
+    /// at zero: the sampled constraints skip points that lie there (none
+    /// without holes).
+    [[nodiscard]] virtual std::vector<int> excised_domains() const = 0;
 
     /// Matter of the sampled constraints (needs the stage's system); vacuum by
     /// default.

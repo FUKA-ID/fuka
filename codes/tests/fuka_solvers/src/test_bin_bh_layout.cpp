@@ -716,6 +716,7 @@ int main(int argc, char** argv) {
             b.std_base();
             auto const n = rf::sample_constraints({&P, &N, &b, &b, &b},
                                                   rf::Constraint_matter{},
+                                                  rf::excised_domains(space),
                                                   sp);
             double w = 0.;
             for (std::size_t g = 0; g < sp.regions.size(); ++g)

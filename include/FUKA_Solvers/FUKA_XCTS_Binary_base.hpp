@@ -729,6 +729,11 @@ struct FUKA_XCTS_Binary_base
         return {0, 1, 2, 2, 2};
     }
 
+    /// Domains inside the horizons (refinement::excised_domains).
+    [[nodiscard]] std::vector<int> excised_domains() const override {
+        return refinement::excised_domains(*space);
+    }
+
     /**
      * @brief Save the solution carried over exactly (refinement::
      * transfer_fields) onto a layout with the same bispheric region, with the

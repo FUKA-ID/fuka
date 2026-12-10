@@ -167,6 +167,7 @@ struct Solution_metrics {
     /// global quantities of the solver (refinement_globals): name, value
     std::vector<std::pair<std::string, double>> globals;
     long skipped = 0;    ///< sample points across the stellar surface
+    long excised = 0;    ///< sample points inside an excision surface
     long nonfinite = 0;  ///< NaN / Inf constraint values (not in the norms)
     /// [region]: NaN / Inf constraint values of each region
     std::vector<long> nonfinite_region;
@@ -216,8 +217,8 @@ std::array<double, 3> solution_tails(solver_t const& s) {
 
 /**
  * @brief Metrics of the solver's converged solution: sampled Hamiltonian and
- * momentum constraints (with the solver's constraint_matter()), tails and
- * globals. Collective.
+ * momentum constraints (with the solver's constraint_matter(), without the
+ * points in its excised_domains()), tails and globals. Collective.
  *
  * The matter terms and the globals need the stage's system: it is set up on
  * the current solution (which it leaves unchanged) and released afterwards.
@@ -246,12 +247,15 @@ Solution_metrics measure_solution(solver_t& s,
         mark_matter_regions(points, matter);
     }
     m.components = sampled_components();
-    Sampled_norms const n =
-        sample_constraints(s.refinement_fields(), matter, points);
+    Sampled_norms const n = sample_constraints(s.refinement_fields(),
+                                               matter,
+                                               s.excised_domains(),
+                                               points);
     m.max = n.max;
     m.rms = n.rms;
     m.rel_rms = n.rel_rms;
     m.skipped = n.skipped;
+    m.excised = n.excised;
     m.nonfinite = n.nonfinite;
     m.nonfinite_region = n.nonfinite_region;
 
@@ -412,6 +416,10 @@ inline void print_metrics(std::string const& tag,
     if (m.skipped > 0)
         out << "  " << m.skipped
             << " sample points across the stellar surface skipped" << std::endl;
+    if (m.excised > 0)
+        out << "  " << m.excised
+            << " sample points inside the excision surface skipped"
+            << std::endl;
     if (m.nonfinite > 0) {
         out << "  WARNING: " << m.nonfinite
             << " sampled constraint values are NaN / Inf (left out of the "
@@ -1023,7 +1031,7 @@ std::string freeze_costliest_step(Stopping_state& st,
  * type. The solver provides the refinement interface of
  * FUKA_XCTS_Solver_base (layout_of_space, refinement_domains,
  * refinement_fields, refinement_scale_groups, write_layout_solution,
- * constraint_matter, refinement_globals).
+ * excised_domains, constraint_matter, refinement_globals).
  *
  * @tparam solver_t solver type (FUKA_XCTS_Solver_base)
  * @param s converged solver of the last stage (no system)

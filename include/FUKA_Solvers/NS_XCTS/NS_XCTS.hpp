@@ -168,6 +168,11 @@ struct NS_XCTS_base
         return {0, 1, 2, 2, 2, 3};
     }
 
+    /// None: a star has no excision surface.
+    [[nodiscard]] std::vector<int> excised_domains() const override {
+        return {};
+    }
+
     /// The new adapted pair follows the current stellar surface.
     void write_layout_solution(
         base_config_t& target,

@@ -131,6 +131,14 @@ struct BH_XCTS_base
     /// Conformal factor, lapse and shift components.
     [[nodiscard]] std::vector<Scalar const*> refinement_fields() const override;
 
+    /// The nucleus and the outer homothetic shell (inside the horizon).
+    [[nodiscard]] std::vector<int> excised_domains() const override {
+        std::vector<int> v;
+        for (int d = BH_XCTS_detail::nucleus; d < first_solved_dom; ++d)
+            v.push_back(d);
+        return v;
+    }
+
     /// Scale group of each refinement field: the shift components share one.
     [[nodiscard]] std::vector<int> refinement_scale_groups() const override {
         return {0, 1, 2, 2, 2};

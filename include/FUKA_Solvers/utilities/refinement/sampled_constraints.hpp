@@ -244,6 +244,9 @@ struct Sampled_norms {
     std::vector<std::vector<double>> rms;      ///< [region][component]
     std::vector<std::vector<double>> rel_rms;  ///< [region][component]
     long skipped = 0;  ///< points on the other side of the stellar surface
+    /// points inside an excision surface of the evaluated space (in an
+    /// excised domain, where the metric fields are held at zero)
+    long excised = 0;
     /// constraint values that are NaN / Inf, or whose terms are (not in the
     /// norms)
     long nonfinite = 0;
@@ -470,7 +473,11 @@ inline void mark_matter_regions(Sample_points& points,
  * A point of a matter region (matter.holds(domain) in the defining
  * space) that now lies outside the matter domains, or the reverse, is skipped:
  * the stellar surface moves between resolutions, and the matter terms would
- * mix into the vacuum norms. Mom: rms over the three components, max of any.
+ * mix into the vacuum norms. A point in an excised domain of the fields'
+ * space is skipped too (counted in Sampled_norms::excised): the metric
+ * fields are zero there, and a horizon that moved outwards since the points
+ * were drawn takes in points of the region next to it. Mom: rms over the
+ * three components, max of any.
  * A value that is not finite, or whose terms are not, is left out of the
  * norms and counted per region (Sampled_norms::nonfinite_region): the judge
  * of a refinement treats new non-finite values as harm.
@@ -478,6 +485,8 @@ inline void mark_matter_regions(Sample_points& points,
  * @param fields P, N, beta^1, beta^2, beta^3 and, with matter, the
  * log-enthalpy H (refinement_fields of the solvers)
  * @param matter matter terms; matter.present = false for vacuum
+ * @param excised domains of the fields' space inside an excision surface
+ * (the solver's excised_domains(); none without holes)
  * @param points sample points (make_sample_points)
  * @return the norms per region and component
  * @throws std::invalid_argument if fields is too short (Constraint_evaluator)
@@ -485,6 +494,7 @@ inline void mark_matter_regions(Sample_points& points,
 inline Sampled_norms sample_constraints(
     std::vector<Scalar const*> const& fields,
     Constraint_matter const& matter,
+    std::vector<int> const& excised,
     Sample_points const& points) {
     int rank = 0, nproc = 1;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
@@ -495,7 +505,7 @@ inline Sampled_norms sample_constraints(
     std::size_t const ncomp = sampled_components().size();
     std::vector<double> sum(nreg * ncomp, 0.), mx(nreg * ncomp, 0.),
         cnt(nreg * ncomp, 0.), rsum(nreg * ncomp, 0.);
-    long skipped = 0;
+    long skipped = 0, in_excision = 0;
     std::vector<long> nonfinite(nreg, 0);
     long index = 0;
     for (std::size_t g = 0; g < nreg; ++g) {
@@ -509,6 +519,11 @@ inline Sampled_norms sample_constraints(
             int const ld = ev.domain_of(p);
             if (ld < 0)
                 continue;
+            if (std::find(excised.begin(), excised.end(), ld) !=
+                excised.end()) {
+                ++in_excision;
+                continue;
+            }
             if (ev.in_matter(ld) != matter_region) {
                 ++skipped;
                 continue;
@@ -552,6 +567,12 @@ inline Sampled_norms sample_constraints(
     allreduce(mx, MPI_MAX);
     MPI_Allreduce(MPI_IN_PLACE, &skipped, 1, MPI_LONG, MPI_SUM, MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE,
+                  &in_excision,
+                  1,
+                  MPI_LONG,
+                  MPI_SUM,
+                  MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,
                   nonfinite.data(),
                   int(nreg),
                   MPI_LONG,
@@ -560,6 +581,7 @@ inline Sampled_norms sample_constraints(
 
     Sampled_norms out;
     out.skipped = skipped;
+    out.excised = in_excision;
     out.nonfinite_region = nonfinite;
     for (long const n : nonfinite)
         out.nonfinite += n;
