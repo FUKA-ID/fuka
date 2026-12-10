@@ -90,7 +90,8 @@ part of this release.)
    * `setup_ns_config_from_TOV` returns `TOV_setup{tov, star}`; `NS_XCTS_setup_space` and the isotropic setup return
      which star was set up (`tov_setup_star_t`).
    * The refinement hooks are virtual members of the solver bases (`make_space`, `layout_of_space`, `regrid`,
-     `refinement_globals`, ...).
+     `refinement_globals`, `excised_domains`, ...); a new XCTS solver must implement `excised_domains()` (pure
+     virtual: the domains inside its horizons, none for a star).
    * Kadath core: `Ope_eq::compute()` replaces `action()` as the override point of custom operators; the Jacobian
      shortcuts of `System_of_eqs` are switched with `get_jacobian_shortcuts` / `set_jacobian_shortcuts`.
 8. **No namespace-scope `using` directives in FUKA headers** (`FUKA_Config`, `FUKA_Config_Utils`, `FUKA_EOS`,
@@ -137,7 +138,9 @@ part of this release.)
   converged solution of the last stage is refined from its own spectral tails and sampled Hamiltonian and momentum
   constraints, domain by domain (higher orders, split shells, added outer shells). Each pass is solved again and kept
   only if the constraints improve; it stops when nothing improves. Binary runs refine their isolated companions first,
-  start from their refined grids and print a memory estimate before the first binary solve. Settings in
+  start from their refined grids and print a memory estimate before the first binary solve. The sampled constraints
+  leave out points inside an excision surface (each solver names its excised domains, `excised_domains()`), since a
+  horizon can move outwards between passes. Settings in
   `sequence_settings`, log in `refinement_log.txt`, intermediate files in `refinement/`. See the Refinement section of
   `codes/FUKA/README.md`.
 * **Sparse Newton solvers** for all ID codes when FUKA is built with MUMPS (optional, see `installation.md`). The
