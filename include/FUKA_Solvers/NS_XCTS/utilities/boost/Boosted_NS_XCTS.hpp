@@ -1,18 +1,17 @@
 /**
  * @file Boosted_NS_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
- * @brief This module takes an isolated NS solution solver and
- * modifies it to produce a boosted NS solution suitable for
- * use in binary initial data computations.
- * branch
- * @date 2024-02-21
+ * @author Samuel Tootle
+ * @brief Isolated NS boosted by the orbital rotation of a binary
+ * (irrotational velocity potential plus spin), used as the initial guess of
+ * binary initial data.
+ * @date 2026-12-08
  *
- * @copyright Copyright (c) 2024, GNU General Public Licensev3
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
  */
 #pragma once
-#include "../../NS_XCTS.hpp"
+#include "FUKA_Solvers/NS_XCTS/NS_XCTS.hpp"
 #include "codes_utilities.hpp"
 
 /**
@@ -21,6 +20,12 @@
  * @{*/
 namespace Kadath::FUKA_Solvers {
 
+/**
+ * @brief BIN_BOOST stage: the uniformly rotating star in the frame
+ * co-rotating with the binary (orbital frequency GOMEGA of the binary
+ * config), with the velocity potential phi; MB, MADM and CHI fixed.
+ * @tparam eos_t EOS type
+ */
 template <class eos_t>
 struct Boosted_NS_XCTS : public NS_XCTS_UNIFORM_ROT<eos_t> {
     using binary_config_t =
@@ -39,30 +44,47 @@ struct Boosted_NS_XCTS : public NS_XCTS_UNIFORM_ROT<eos_t> {
     using NS_XCTS_UNIFORM_ROT<eos_t>::cfields;
     using NS_XCTS_UNIFORM_ROT<eos_t>::rank;
     using NS_XCTS_UNIFORM_ROT<eos_t>::reload;
-    using NS_XCTS_UNIFORM_ROT<eos_t>::solution_exists;
 
-    ptr_data_member(binary_config_t, binary_config, unique);
+    /// Velocity potential.
     ptr_data_member(Kadath::Scalar, phi, unique);
-
+    /// Rescaling of the log-enthalpy inside the star.
     internal_variable(double, H_scale);
 
    protected:
     void load_solution_from_file() override;
+    void save_solution_to_file() const override;
 
    public:
-    Boosted_NS_XCTS() = default;
+    /// Members a revert needs (Solution_snapshot).
+    static constexpr auto snapshot_members() {
+        return std::tuple_cat(NS_XCTS_base::snapshot_members(),
+                              std::make_tuple(&Boosted_NS_XCTS::phi));
+    }
+
+    /**
+     * @param config_ config of the stationary solution to boost (owned by the
+     * caller)
+     * @param seq_ mass and spin sequence
+     * @param res_ resolution sequence
+     * @param outputdir_ output directory
+     * @param binary_config_ binary config providing DIST and GOMEGA (owned by
+     * the caller)
+     * @param rank_ MPI rank
+     * @throws std::runtime_error if the solution file cannot be opened
+     */
     Boosted_NS_XCTS(base_config_t* config_,
                     ns_sequence const& seq_,
-                    Parameter_sequence<BCO_PARAMS> const& res_,
-                    std::string outputdir_,
-                    binary_config_t* binary_config_ = nullptr,
-                    int const rank_ = 0);
+                    typename NS_XCTS_base::res_t const& res_,
+                    std::string const& outputdir_,
+                    binary_config_t* binary_config_,
+                    int const rank_);
 
-    void setup_syst();
-    void init_syst();
-    void save_to_file() const override;
+    void setup_syst() override;
+    void reset_all_ptrs() override;
 
-    ~Boosted_NS_XCTS() { binary_config.release(); }
+   private:
+    /// Non-owning: the binary config (DIST, GOMEGA) of the caller.
+    binary_config_t* binary_config;
 };
 }  // namespace Kadath::FUKA_Solvers
 

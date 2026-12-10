@@ -7,8 +7,8 @@ The isolated BH code was created to test many aspects of the initial data creati
 formalism implementation, initial guess generation, and import into an evolution framework.
 It has now become a critical piece in generating binary ID that include a BH companion.
 The codes included here are simply the means for a user to generate an isolated BH and analyze it.  
-This is an excellent way for a new user to get acquainted with how the FUKAv2 solvers work 
-since the interface is similar amongst the v2 solvers by design.
+This is an excellent way for a new user to get acquainted with how the FUKA solvers work 
+since the interface is similar amongst the FUKA solvers by design.
 
 # Organization
 
@@ -16,7 +16,7 @@ since the interface is similar amongst the v2 solvers by design.
 2. `compile` is a symbolic link to the script stored in `$HOME_KADATH/build_release` to ease compiling
 3. `src` directory contains the relevant source files:
     - `solve.cpp`: the one and done solve code
-    - `reader.cpp`: the reader can provide diagonstics from ID solutions that are computed from the ID
+    - `reader.cpp`: the reader can provide diagnostics from ID solutions that are computed from the ID
 
 # Basic Usage
 
@@ -28,15 +28,17 @@ since the interface is similar amongst the v2 solvers by design.
 
 1. Generate the initial config file by running `solve` for the first time
 2. Rerun (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_bh.info`
-3. This will result in the generation of a pair of files containing the solution: `BH_TOTAL_BC.0.5.0.09.<info/dat>`
+3. This will result in the generation of a pair of files containing the solution: `BH_TOTAL_BC.0.5.0.s0.r09.<info/dat>`
 
 We can deconstruct the name to make it understandable:
 
 - `BH_TOTAL_BC.` denotes a converged BH solution after the `TOTAL_BC` stage.
-        This is meant to distinguish the solution from other stages suched as the boosted BH stage.
+        This is meant to distinguish the solution from other stages such as the boosted BH stage (`LINBOOST`).
         This also distinquishes it from checkpoints that can be turned on which are saved to file during each iteration of the solver
 - `0.5.0.`: In this case, we have a 0.5M BH with a dimensionless spin of zero
-- `0.09.`: No additional spherical shells have been added and the global resolution is nine collocation points in the radial and theta direction with 8 points in the phi direction
+- `s0`: the number of shells between the horizon and the compactified domain (`nshells`); solutions with another
+        shell count are never reused
+- `r09`: the base resolution, `9` collocation points in the radial and theta direction with `8` points in the phi direction (with refinement on, domains may have more; the reader prints the orders of each domain)
 - `info`: The info file contains all the steering parameters, values used in creating the domain decomposition, stored fields, stages, settings, and controls
 - `dat`: The dat file is a binary file that contains the numerical space and the variable fields
 
@@ -44,12 +46,12 @@ The default configuration for an isolated BH has a mass of 0.5M and non-spinning
 Aside from the diagnostics observed during the solver stage, we can use the reader
 to verify the ID.  This can be done by running:
 
-`./bin/Release/reader BH_TOTAL_BC.0.5.0.0.09.info`
+`./bin/Release/reader BH_TOTAL_BC.0.5.0.s0.r09.info`
 
 Which results in the following:
 
 ```
-                   RES = [+9,+9,+8]
+                ORDERS = d0-3 (9,9,8)
             Coord R_IN = +0.20812
                Coord R = +0.42977
            Coord R_OUT = +1.66493
@@ -62,12 +64,12 @@ Which results in the following:
                    Mch = +0.50000[+0.50000]
                    Chi = -0.00000[+0.00000]
 
-                 Omega = -4.47077e-17
+                 Omega = +4.18003e-15
             Komar mass = +4.97314e-01
               Adm mass = +5.00087e-01, Diff: +5.56053e-03
-           Adm moment. = -1.42076e-15
-                    Px = +2.74146e-15
-                    Py = +6.58939e-15
+           Adm moment. = -2.00002e-13
+                    Px = +6.94488e-14
+                    Py = -1.42078e-13
                     Pz = +0.00000e+00
 ```
 
@@ -107,7 +109,7 @@ Note:
 
 Using your favorite text editor, you can open up the `initial_bh.info`.  We will go through the file,
 but we'll discuss only the details relevant to the BH case.  For details on all the parameters you can
-see more in [Configurator README](https://bitbucket.org/fukaws/fuka/src/fuka/include/Configurator/).
+see more in [Configurator README](../../../include/Configurator/).
 
 <b>
 Notes: 
@@ -165,7 +167,10 @@ stages
 }
 ```
 
-For the isolated BH, only the `TOTAL_BC` is relevant.  Old stages available in the original v1 solver are since deprecated.
+- `total_bc`: the stationary BH with the von Neumann lapse condition on the horizon (always solved)
+- `total`: solve with a fixed lapse on the horizon first, then `TOTAL_BC` from it (off by default; add `total on`)
+- `linboost`: after `TOTAL_BC`, solve the BH with the linear boost `velx`, `vely` of the `bh` block in the shift at
+  infinity (off by default; add `linboost on`). Its solution is `BH_LINBOOST_<velx>_<vely>.<mch>.<chi>.s<n>.r<res>`.
 
 ## Relevant Controls
 
@@ -173,12 +178,13 @@ For the isolated BH, only the `TOTAL_BC` is relevant.  Old stages available in t
 sequence_controls
 {
     checkpoint off
-    fixed_lapse off
+    refine off
 }
 ```
 
 - `checkpoint`: this will result in checkpoints being saved to file during each solving iteration - mainly helpful for high resolution binary ID
-- `fixed_lapse`: toggling this control enables a fixed lapse on the horizon - not recommended
+- `refine`: refine the final solution from the solution itself (off by default); see the Refinement section of the
+[FUKA README](../README.md) for its settings and output
 
 ## Sequence Settings
 
@@ -193,7 +199,7 @@ sequence_settings
 
 - `solver_max_iterations`: set the number of iterations not to exceed
 - `solver_precision`: Determines what is the maximum precision allowed by the solver that determines whether or not the solution has converged
-- `initial_resolution`: by default all solutions are ran at at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
+- `initial_resolution`: by default all solutions are ran at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
 
 # Your Second run!
 
@@ -219,32 +225,32 @@ is done automatically to avoid the solution diverging.  This is done in three st
 
 3. Once the desired `chi` is achieved, the solution is regridded to a new grid with the desired final resolution
 4. With the new initial guess based on the low resolution solution, a final solving stage is conducted to obtain the desired ID
-5. This results in the converged dataset of `BH_TOTAL_BC.1.0.84.0.11.info/dat`, however, the other implicit solutions have been saved as well.
+5. This results in the converged dataset of `BH_TOTAL_BC.1.0.84.s0.r11.info/dat`, however, the other implicit solutions have been saved as well.
 
 We can of course verify that the ID matches our expectation using
 
-`./bin/Release/reader BH_TOTAL_BC.1.0.84.0.11.info`
+`./bin/Release/reader BH_TOTAL_BC.1.0.84.s0.r11.info`
 
 ```
-                   RES = [+11,+11,+10]
-            Coord R_IN = +0.41623
-               Coord R = +0.52812
-           Coord R_OUT = +3.32986
+                ORDERS = d0-3 (11,11,10)
+            Coord R_IN = +0.32502
+               Coord R = +0.54163
+           Coord R_OUT = +2.60012
 
-               Areal R = +1.74745
-                 LAPSE = [+0.27855, +0.31909]
-                   PSI = [+1.76822, +1.84611]
+               Areal R = +1.75647
+                 LAPSE = [+0.28547, +0.32448]
+                   PSI = [+1.75317, +1.82613]
 
-                  Mirr = +0.87372[+0.87372]
+                  Mirr = +0.87823[+0.87823]
                    Mch = +1.00000[+1.00000]
-                   Chi = +0.85000[+0.85000]
+                   Chi = +0.84000[+0.84000]
 
-                 Omega = -3.11500e-01
-            Komar mass = +1.00013e+00
-              Adm mass = +1.00802e+00, Diff: +7.85280e-03
-           Adm moment. = +8.50171e-01
-                    Px = -2.42573e-14
-                    Py = +2.09780e-14
+                 Omega = -3.03075e-01
+            Komar mass = +1.00517e+00
+              Adm mass = +1.00629e+00, Diff: +1.11392e-03
+           Adm moment. = +8.39740e-01
+                    Px = +3.66017e-14
+                    Py = -1.77337e-14
                     Pz = +0.00000e+00
 ```
 

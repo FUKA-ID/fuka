@@ -101,6 +101,29 @@ generate_ns_ci_runs() {
         "200" \
         "5:00:00" \
         "$1"
+
+    cd ..
+
+    # star above M_TOV with a second tabulated EOS (APR4): the setup below
+    # M_TOV and the TOV scan inside the table
+    mkdir -p $HOME_KADATH/.hpc_ci_runs/CIs/NS/ns_third_run/
+    cd $HOME_KADATH/.hpc_ci_runs/CIs/NS/ns_third_run/
+
+    $FUKA_SOLVER_DIR/NS/bin/Release/solve
+
+    update_root "ns" "chi" "0.6" "initial_ns.info"
+    update_root "ns" "madm" "2.35" "initial_ns.info"
+    update_root "ns" "res" "11" "initial_ns.info"
+    update_root "ns" "eosfile" "APR4.lorene" "initial_ns.info"
+
+    generate_submission \
+        `pwd` \
+        "$FUKA_SOLVER_DIR/NS" \
+        "initial_ns.info" \
+        "ns_third_run" \
+        "200" \
+        "5:00:00" \
+        "$1"
 }
 
 generate_bbh_ci_runs() {

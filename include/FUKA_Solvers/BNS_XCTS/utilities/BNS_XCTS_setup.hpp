@@ -1,94 +1,63 @@
-/*
- * Copyright 2023
+/**
+ * @file BNS_XCTS_setup.hpp
+ * @author Samuel Tootle
+ * @brief New BNS setup: binary parameters and the initial guess superposed
+ * from two isolated (boosted) NS_XCTS stars.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
 #include <array>
 #include <string>
-#include "mpi.h"
-#if defined __cpp_lib_filesystem && __cpp_lib_filesystem < 201703L
-#include <experimental/filesystem>
-namespace fs = std::experimental::filesystem;
-#else
-#include <filesystem>
-namespace fs = std::filesystem;
-#endif
+
+#include "Configurator/config_binary.hpp"
+#include "FUKA_Solvers/BNS_XCTS/BNS_XCTS.hpp"
 
 /**
  * \addtogroup BNS_XCTS
  * \ingroup FUKA
  * @{*/
-
-// using namespace Kadath::FUKA_Config;
-namespace Kadath {
-namespace FUKA_Solvers {
+namespace Kadath::FUKA_Solvers {
 
 /**
- * BNS_XCTS_setup_bin
- *
- * Ensure proper binary settings
- *
- * @param[input] bconfig: BHNS Configurator file
+ * @brief Binary parameters of a new BNS setup (setup_binary_config with the
+ * stars' ADM masses).
+ * @tparam config_t binary Configurator type
+ * @param bconfig binary configuration; REXT, Q, COM and (except head-on)
+ * the orbital frequency are set
  */
 template <class config_t>
-inline void BNS_XCTS_setup_bin_config(config_t& bconfig);
+void BNS_XCTS_setup_bin_config(config_t& bconfig);
 
 /**
- * BNS_XCTS_setup_space
- *
- * Create the numerical space and initial guess for the BHNS by
- * obtaining the isolated BH solutions, updating the BHNS
- * config file, and importing the BH solutions into the BHNS space.
- *
- * @param[input] bconfig: BHNS Configurator file
+ * @brief Solve the isolated stars (solve_NS_for_binary) and write the
+ * superposed initial guess (rank 0); every rank reads the new config
+ * afterwards. Collective.
+ * @tparam config_t binary Configurator type
+ * @param bconfig binary configuration; replaced by the initial guess's config
+ * @throws Collective_error on every rank if writing the initial guess
+ * failed on rank 0 (run_on_root)
  */
 template <class config_t>
 void BNS_XCTS_setup_space(config_t& bconfig);
 
 /**
- * BNS_XCTS_superimposed_import
- *
- * Flow control to initialize the binary space based on
- * superimposing two isolated compact object solutions.
- * These are simply read from file here before being passed
- * to BNS_XCTS_setup_boosted_3d for computing the initial
- * guess
- *
- * @param[input] bconfig: binary configurator
- * @param[input] co_filenames: array of filenames for isolated solutions
+ * @brief Superpose the isolated stars of the given solution files
+ * (binary_setup::write_superposed_guess); the PRE stage is enabled unless
+ * the binary is a head-on collision. Rank 0 only.
+ * @param bconfig binary configuration; written with the initial guess
+ * @param co_filenames configs of the isolated stars (star 1, star 2)
+ * @throws std::runtime_error if a solution file cannot be opened
+ * @throws std::invalid_argument for an unknown EOS type
  */
-template <class config_t>
-void BNS_XCTS_superimposed_import(config_t& bconfig,
-                                  std::array<std::string, 2> co_filenames);
+inline void BNS_XCTS_superimposed_import(
+    FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,
+    std::array<std::string, 2> const& co_filenames);
 
-/**
- * @brief Generate superimposed guess from 3D isolated solutions
- *
- * @param NSconfig NS solution
- * @param BHconfig BH solution
- * @param bconfig Binary Config
- */
-template <typename eos_t>
-struct BNS_XCTS_setup_boosted_3d;
 /** @}*/
-}  // namespace FUKA_Solvers
-}  // namespace Kadath
+}  // namespace Kadath::FUKA_Solvers
 
 #include "BNS_XCTS_setup.cpp"

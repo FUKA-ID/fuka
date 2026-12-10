@@ -1,0 +1,92 @@
+binary
+{
+    adot -3.7207424887662663e-05
+    com -6.0672537716860653
+    comy -0.08709299003343321
+    distance 35
+    ecc_omega 0.0080709069924690905
+    global_omega 0.0080709069924690905
+    outer_shells 0
+    q 0.48760330578512184
+    qpig 12.566370614359172
+    res 11
+    rext 70
+    ns1
+    {
+        chi 0.59999999999999998
+        decay_limit 17.5
+        dim 3
+        hc 1.1664374582195225
+        madm 1.1799999999999948
+        mb 1.2707154064701662
+        n_inner_shells 0
+        nc 0.0011154167145829039
+        nshells 0
+        omega 0.02987877689497687
+        ql_madm 1.1572534101124738
+        qpig 12.566370614359172
+        res 9
+        rin 2.874020174080921
+        rmid 7.7764299538491297
+        rout 11.167088455966958
+        eosfile togashi.lorene
+        eostype Cold_Table
+    }
+    bh2
+    {
+        chi 0.52000000000000002
+        decay_limit 17.5
+        dim 3
+        fixed_lapse 0.40826791053757477
+        mch 2.4199999999999999
+        mirr 2.3301007795818287
+        nshells 3
+        omega -0.049818000691903917
+        qpig 12.566370614359172
+        res 9
+        rin 0.97874315114479371
+        rmid 1.7960178006597798
+        rout 11.167088455966958
+        velx 0
+        vely 0
+    }
+}
+fields
+{
+    conf on
+    lapse on
+    logh on
+    phi on
+    shift on
+}
+stages
+{
+    ecc_red on
+    total_bc off
+}
+sequence_controls
+{
+    centralized_cos on
+    checkpoint off
+    corot_binary off
+    fixed_lapse off
+    refine on
+    refined_layout on
+    resolve off
+    sequences off
+    use_iso_solver off
+    use_pn off
+}
+sequence_settings
+{
+    initial_resolution 9
+    solver_max_iterations 15
+    solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-09T14:57:01Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
+}

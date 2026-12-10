@@ -1,3 +1,4 @@
+// clang-format off
 /*
  * =====================================================================================
  *
@@ -41,7 +42,6 @@ int main() {
 //  tov->adaptive = false;
 //  tov->rk45 = false;
   tov->solve(0.0025551);
-  //tov->solve_for_MADM(1.4003505615);
   auto& state = tov->state;
   std::cout << *tov << std::endl;
   return 0;

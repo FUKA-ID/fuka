@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -40,9 +41,9 @@ void Space_bin_bh::add_bc_outer (System_of_eqs& sys, const char* name, int nused
 void Space_bin_bh::add_eq (System_of_eqs& sys, const char* eq, const char* rac, const char* rac_der, int nused, Array<int>** pused)  {
 	// First bh
 	sys.add_eq_inside (BH1+2, eq, nused, pused) ;
+  // shells with different angular orders are matched by import
   for(int i = 0; i < n_shells1; ++i) {
-  	sys.add_eq_matching (BH1+2+i, OUTER_BC, rac, nused, pused) ;
-  	sys.add_eq_matching (BH1+2+i, OUTER_BC, rac_der, nused, pused) ;
+  	sys.add_eq_matching_interface (BH1+2+i, rac, rac_der, nused, pused) ;
   	sys.add_eq_inside (BH1+3+i, eq, nused, pused) ;
   }
 
@@ -53,9 +54,9 @@ void Space_bin_bh::add_eq (System_of_eqs& sys, const char* eq, const char* rac, 
 
 	// Second BH :
 	sys.add_eq_inside (BH2+2, eq, nused, pused) ;
+  // shells with different angular orders are matched by import
   for(int i = 0; i < n_shells2; ++i) {
-  	sys.add_eq_matching (BH2+2+i, OUTER_BC, rac, nused, pused) ;
-  	sys.add_eq_matching (BH2+2+i, OUTER_BC, rac_der, nused, pused) ;
+  	sys.add_eq_matching_interface (BH2+2+i, rac, rac_der, nused, pused) ;
   	sys.add_eq_inside (BH2+3+i, eq, nused, pused) ;
   }
 
@@ -98,8 +99,7 @@ void Space_bin_bh::add_eq (System_of_eqs& sys, const char* eq, const char* rac, 
   // Optional spherical shells between bi-spherical and compactified domain
   for (int d=0 ; d<n_shells_outer ; d++) {
       sys.add_eq_inside (OUTER+5+d, eq, nused, pused) ;
-      sys.add_eq_matching (OUTER+5+d, OUTER_BC, rac, nused, pused) ;
-      sys.add_eq_matching (OUTER+5+d, OUTER_BC, rac_der, nused, pused) ;
+      sys.add_eq_matching_interface (OUTER+5+d, rac, rac_der, nused, pused) ;
   }
 
   //Compactified domain

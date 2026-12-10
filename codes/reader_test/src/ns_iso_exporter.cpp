@@ -1,8 +1,7 @@
 #include "Configurator/config_bco.hpp"
 #include "EOS/EOS.hh"
-#include "Solvers/ns_isotropic/ns_isotropic_exporter.hpp"
+#include "FUKA_Solvers/NS_isotropic/ns_isotropic_exporter.hpp"
 #include "bco_utilities.hpp"
-// #include "EOS/standalone/tov.hh"
 
 // Kadath includes
 #include "kadath.hpp"
@@ -60,61 +59,61 @@ constexpr double dx = range / Npts;
 //}
 
 int main(int argc, char** argv) {
-  // expecting a configuration file on execution
-  if (argc < 2) {
-    std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
-    std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
-    std::_Exit(EXIT_FAILURE);
-  }
+    // expecting a configuration file on execution
+    if (argc < 2) {
+        std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
+        std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
+        std::_Exit(EXIT_FAILURE);
+    }
 
-  // load the configuration
-  std::string ifilename{argv[1]};
+    // load the configuration
+    std::string ifilename{argv[1]};
 
-  // ID Coords
-  std::vector<double> xx(Npts);
-  std::vector<double> yy(Npts);
-  std::vector<double> zz(Npts);
+    // ID Coords
+    std::vector<double> xx(Npts);
+    std::vector<double> yy(Npts);
+    std::vector<double> zz(Npts);
 
 #pragma omp parallel for
-  for (auto i = 0; i < Npts; ++i) {
-    xx[i] += i * dx;
-    yy[i] += i * dx;
-    zz[i] += i * dx;
-  }
-  // END ID Coords
+    for (auto i = 0; i < Npts; ++i) {
+        xx[i] += i * dx;
+        yy[i] += i * dx;
+        zz[i] += i * dx;
+    }
+    // END ID Coords
 
-  config_t bconfig(ifilename);
-  reader_t input_reader(ifilename);
-  interp_data(input_reader, xx, yy, zz);
+    config_t bconfig(ifilename);
+    reader_t input_reader(ifilename);
+    interp_data(input_reader, xx, yy, zz);
 
-  //  kadath_config_boost<BCO_NS_INFO> bconfig(ifilename);
-  //
-  //  // setup the EOS
-  //  const double h_cut = bconfig.eos<double>(HCUT);
-  //  const std::string eos_file = bconfig.eos<std::string>(EOSFILE);
-  //  const std::string eos_type = bconfig.eos<std::string>(EOSTYPE);
-  //
-  //  if(eos_type == "Cold_PWPoly") {
-  //    using eos_t = Kadath::Margherita::Cold_PWPoly;
-  //
-  //    EOS<eos_t,PRESSURE>::init(eos_file, h_cut);
-  //
-  //    // call reader to output diagnostics
-  //    reader_test<eos_t>(bconfig);
-  //  } else if(eos_type == "Cold_Table") {
-  //    using eos_t = Kadath::Margherita::Cold_Table;
-  //
-  //    const int interp_pts = (bconfig.eos<int>(INTERP_PTS) == 0) ? \
-//                            2000 : bconfig.eos<int>(INTERP_PTS);
-  //
-  //    EOS<eos_t,PRESSURE>::init(eos_file, h_cut, interp_pts);
-  //
-  //    // call reader to output diagnostics
-  //    reader_test<eos_t>(bconfig);
-  //  } else {
-  //    std::cerr << "Unknown EOSTYPE." << endl;
-  //    std::_Exit(EXIT_FAILURE);
-  //  }
+    //  kadath_config_boost<BCO_NS_INFO> bconfig(ifilename);
+    //
+    //  // setup the EOS
+    //  const double h_cut = bconfig.eos<double>(HCUT);
+    //  const std::string eos_file = bconfig.eos<std::string>(EOSFILE);
+    //  const std::string eos_type = bconfig.eos<std::string>(EOSTYPE);
+    //
+    //  if(eos_type == "Cold_PWPoly") {
+    //    using eos_t = Kadath::Margherita::Cold_PWPoly;
+    //
+    //    EOS<eos_t,PRESSURE>::init(eos_file, h_cut);
+    //
+    //    // call reader to output diagnostics
+    //    reader_test<eos_t>(bconfig);
+    //  } else if(eos_type == "Cold_Table") {
+    //    using eos_t = Kadath::Margherita::Cold_Table;
+    //
+    //    const int interp_pts = (bconfig.eos<int>(INTERP_PTS) == 0) ? \
+    //                            2000 : bconfig.eos<int>(INTERP_PTS);
+    //
+    //    EOS<eos_t,PRESSURE>::init(eos_file, h_cut, interp_pts);
+    //
+    //    // call reader to output diagnostics
+    //    reader_test<eos_t>(bconfig);
+    //  } else {
+    //    std::cerr << "Unknown EOSTYPE." << endl;
+    //    std::_Exit(EXIT_FAILURE);
+    //  }
 
-  return EXIT_SUCCESS;
+    return EXIT_SUCCESS;
 }

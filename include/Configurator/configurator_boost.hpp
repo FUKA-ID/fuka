@@ -19,6 +19,7 @@
 #pragma once
 #include <variant>
 #include "FUKA_Solvers/utilities/fuka_version.hpp"
+#include "atomic_file.hpp"
 #include "config_enums.hpp"
 #include "config_utils_boost.hpp"
 #include "configurator_base.hpp"
@@ -27,7 +28,6 @@ using Tree = pt::ptree;
 
 namespace Kadath {
 namespace FUKA_Config {
-using namespace Kadath::FUKA_Config_Utils;
 
 template <typename ParamC>
 class kadath_config_boost;
@@ -222,7 +222,9 @@ struct kadath_config_boost : public configurator_base {
     template <typename ParamEnum>
     constexpr auto& operator()(const ParamEnum idx) {
         // Convert enum to int and proceed
-        if (!check_for_nan(container.get_map(), container(idx), idx)) {
+        if (!FUKA_Config_Utils::check_for_nan(container.get_map(),
+                                              container(idx),
+                                              idx)) {
             return container(idx);
         }
         throw std::invalid_argument("\nInvalid Configuration Indicies\n)");
@@ -237,9 +239,9 @@ struct kadath_config_boost : public configurator_base {
     */
     template <typename ParamEnum>
     constexpr auto& operator()(const ParamEnum idx, const NODES Pidx) {
-        if (!check_for_nan(container.get_map(Pidx),
-                           container(idx, Pidx),
-                           idx)) {
+        if (!FUKA_Config_Utils::check_for_nan(container.get_map(Pidx),
+                                              container(idx, Pidx),
+                                              idx)) {
             return container(idx, Pidx);
         }
         throw std::invalid_argument("\nInvalid Configuration Indicies\n)");

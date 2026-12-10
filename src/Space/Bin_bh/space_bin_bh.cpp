@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -24,6 +25,7 @@
 #include "scalar.hpp"
 #include "system_of_eqs.hpp"
 #include "name_tools.hpp"
+#include "space_orders.hpp"
 namespace Kadath {
 double eta_lim_chi (double chi, double rext, double a, double eta_c) ;
 double chi_lim_eta (double chi, double rext, double a, double chi_c) ;
@@ -406,6 +408,16 @@ void Space_bin_bh::xx_to_vars_variable_domains (System_of_eqs* sys, const Array<
 
 
 Array<int> Space_bin_bh::get_indices_matching_non_std(int dom, int bound) const {
+	// Interfaces between concentric spherical domains (a hole's inner homothetic shell and its shells, the outer
+	// shells and the compactified domain): the radial neighbour, for import matching of different angular orders.
+	auto concentric = [&](int first, int last) {
+	    return space_orders::is_concentric_interface(dom, bound, first, last) ;
+	} ;
+	if (concentric(BH1+2, BH1+2+n_shells1) || concentric(BH2+2, BH2+2+n_shells2) ||
+	    concentric(OUTER+5, OUTER+5+n_shells_outer)) {
+	    return space_orders::radial_neighbour(dom, bound) ;
+	}
+
 	if (dom==BH1 + n_shells1 + 2) {
 	  // First BH ;
 	  Array<int> res (2,2) ;
@@ -554,7 +566,15 @@ Array<int> Space_bin_bh::get_indices_matching_non_std(int dom, int bound) const 
 
 Space_bin_bh::Space_bin_bh (int ttype, double dist, const std::vector<double>& BH1_bounds, 
                             const std::vector<double>& BH2_bounds, 
-                            const std::vector<double>& outer_bounds, int nr) {
+                            const std::vector<double>& outer_bounds, int nr) :
+    Space_bin_bh (ttype, dist, BH1_bounds, BH2_bounds, outer_bounds,
+                  space_orders::binary_uniform_orders(int(BH1_bounds.size()), int(BH2_bounds.size()),
+                                                     int(outer_bounds.size()), nr)) {}
+
+Space_bin_bh::Space_bin_bh (int ttype, double dist, const std::vector<double>& BH1_bounds,
+                            const std::vector<double>& BH2_bounds,
+                            const std::vector<double>& outer_bounds,
+                            const std::vector<Dim_array>& res) {
 
     ndim = 3;
     enum bound_index {RIN=0, RMID=1, NUM_IND};
@@ -571,13 +591,12 @@ Space_bin_bh::Space_bin_bh (int ttype, double dist, const std::vector<double>& B
     auto router2 = BH2_bounds[n_shells2+2];
 
     nbr_domains = 12 + n_shells1 + n_shells2 + n_shells_outer;
+    space_orders::check_orders_per_domain("Space_bin_bh", res, nbr_domains) ;
+    space_orders::check_bispheric_orders("Space_bin_bh", res, OUTER) ;
+    for (int bh : {BH1, BH2})
+        space_orders::check_surface_pair_orders("Space_bin_bh", res, bh+1) ;
     type_base = ttype ;
     domains = new Domain* [nbr_domains] ;
-
-    Dim_array res (ndim) ;
-    res.set(0) = nr ; res.set(1) = nr ; res.set(2) = nr-1 ;
-    Dim_array res_bi(ndim) ;
-    res_bi.set(0) = nr ; res_bi.set(1) = nr ; res_bi.set(2) = nr ;
 
     // Bispheric :
     // Computation of aa
@@ -603,19 +622,20 @@ Space_bin_bh::Space_bin_bh (int ttype, double dist, const std::vector<double>& B
         int shells = bounds.size()-3;
         Point center (ndim) ;
         center.set(1) = aa*cosh(eta)/sinh(eta) ;
-        domains[nuc_i] = new Domain_nucleus (nuc_i, ttype, bounds[RIN], center, res) ;
+        domains[nuc_i] = new Domain_nucleus (nuc_i, ttype, bounds[RIN], center, res[nuc_i]) ;
         domains[nuc_i+1] = 
-            new Domain_shell_outer_homothetic (*this, nuc_i+1, ttype, bounds[RIN], bounds[RMID], center, res) ;
+            new Domain_shell_outer_homothetic (*this, nuc_i+1, ttype, bounds[RIN], bounds[RMID], center, res[nuc_i+1]) ;
         domains[nuc_i+2] = 
-            new Domain_shell_inner_homothetic (*this, nuc_i+2, ttype, bounds[RMID], bounds[RMID+1], center, res) ;
+            new Domain_shell_inner_homothetic (*this, nuc_i+2, ttype, bounds[RMID], bounds[RMID+1], center, res[nuc_i+2]) ;
         
         for(int i = 0; i < shells; ++i)
-            domains[nuc_i+3+i] = new Domain_shell(nuc_i+3+i, ttype, bounds[RMID+1+i], bounds[RMID+1+i+1], center, res);
+            domains[nuc_i+3+i] = new Domain_shell(nuc_i+3+i, ttype, bounds[RMID+1+i], bounds[RMID+1+i+1], center, res[nuc_i+3+i]);
     };
     gen_bh_domains(BH1, BH1_bounds, eta_minus);
     gen_bh_domains(BH2, BH2_bounds, eta_plus);
 
     // Bispheric part
+    Dim_array const& res_bi = res[OUTER] ;
     domains[OUTER  ] = new Domain_bispheric_chi_first(OUTER, ttype, aa, eta_minus, rext, chi_lim, res_bi) ;
     domains[OUTER+1] = new Domain_bispheric_rect(OUTER+1, ttype, aa, rext, eta_minus, -eta_lim, chi_lim, res_bi) ;
     domains[OUTER+2] = new Domain_bispheric_eta_first(OUTER+2, ttype, aa, rext, -eta_lim, eta_lim, res_bi) ;
@@ -624,11 +644,11 @@ Space_bin_bh::Space_bin_bh (int ttype, double dist, const std::vector<double>& B
 
     Point center(3) ;
   	for (int i=0 ; i<n_shells_outer ; i++)
-	  	domains[OUTER+5+i] = new Domain_shell (OUTER+5+i, ttype, outer_bounds[i], outer_bounds[i+1], center, res) ;
+	  	domains[OUTER+5+i] = new Domain_shell (OUTER+5+i, ttype, outer_bounds[i], outer_bounds[i+1], center, res[OUTER+5+i]) ;
 
 	  // Compactified
 	  domains[OUTER+5+n_shells_outer] = 
-        new Domain_compact(OUTER+5+n_shells_outer, ttype, outer_bounds[n_shells_outer], center, res) ;
+        new Domain_compact(OUTER+5+n_shells_outer, ttype, outer_bounds[n_shells_outer], center, res[OUTER+5+n_shells_outer]) ;
 
     const Domain_shell_outer_homothetic* pouter_1 = dynamic_cast<const Domain_shell_outer_homothetic*> (domains[BH1+1]) ;
     pouter_1->vars_to_terms() ;

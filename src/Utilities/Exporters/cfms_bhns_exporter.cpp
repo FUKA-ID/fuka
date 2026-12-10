@@ -1,4 +1,4 @@
-#include "Solvers/bhns_xcts/bhns_exporter.hpp"
+#include "FUKA_Solvers/BHNS_XCTS/utilities/BHNS_XCTS_exporter.hpp"
 
 namespace Kadath::FUKA_Solvers {
 #ifdef DEFAULT_KAD_MEM
@@ -52,7 +52,7 @@ CFMS_BHNS_Exporter& CFMS_BHNS_Exporter::operator=(const CFMS_BHNS_Exporter& b) {
 
 void CFMS_BHNS_Exporter::initialize_eos() {
     using namespace Kadath::FUKA_EOS;
-    EOS_initialize::init(*bconfig, NODES::BCO1);
+    EOS_initialize::init(*bconfig, FUKA_Config::NODES::BCO1);
     eos_file = (*bconfig).template eos<std::string>(
         Kadath::FUKA_Config::EOS_PARAMS::EOSFILE,
         Kadath::FUKA_Config::NODES::BCO1);
@@ -198,7 +198,7 @@ CFMS_BHNS_Exporter::interp_ary_t CFMS_BHNS_Exporter::interpolate_pointwise(
         (*bconfig)(Kadath::FUKA_Config::BIN_PARAMS::COMY);
 
     double const x_shifted = x - xcom_shift;
-    double const y_shifted = y - ycom_shift;
+    double const y_shifted = y + ycom_shift;
 
     // Relative x-coordinate to BH center
     double const rel_xBH = x_shifted - xBH;
@@ -243,7 +243,7 @@ CFMS_BHNS_Exporter::interp_ary_t CFMS_BHNS_Exporter::interpolate_pointwise(
     } else {
         Point abs_coords(ndim);
         abs_coords.set(1) = x - xcom_shift;
-        abs_coords.set(2) = y - ycom_shift;
+        abs_coords.set(2) = y + ycom_shift;
         abs_coords.set(3) = z;
 
         for (size_t k = 0; k < XCTS_VARS::NUM_XCTS_VARS; ++k) {

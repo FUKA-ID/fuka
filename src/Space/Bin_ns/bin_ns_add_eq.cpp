@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -42,13 +43,11 @@ void Space_bin_ns::add_bc_outer (System_of_eqs& sys, const char* name, int nused
 void Space_bin_ns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, const char* rac_der, int nused, Array<int>** pused)  {
 	// First NS
 	sys.add_eq_inside (NS1, eq, nused, pused) ;
-	sys.add_eq_matching (NS1, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (NS1, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (NS1, rac, rac_der, nused, pused) ;
 
 	for(int i = 0; i < n_inner_shells1; ++i) {
 		sys.add_eq_inside (NS1+1+i, eq, nused, pused) ;
-		sys.add_eq_matching (NS1+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (NS1+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (NS1+1+i, rac, rac_der, nused, pused) ;
 	}
 
 	sys.add_eq_inside   (ADAPTED1  , eq, nused, pused) ;
@@ -57,8 +56,7 @@ void Space_bin_ns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, 
 	sys.add_eq_inside   (ADAPTED1+1, eq, nused, pused) ;
 
 	for(int i = 0; i < n_shells1; ++i) {
-		sys.add_eq_matching (ADAPTED1+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (ADAPTED1+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (ADAPTED1+1+i, rac, rac_der, nused, pused) ;
 		sys.add_eq_inside   (ADAPTED1+2+i, eq, nused, pused) ;
 	}
 
@@ -69,13 +67,11 @@ void Space_bin_ns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, 
 
 	// Second NS :
 	sys.add_eq_inside   (NS2, eq, nused, pused) ;
-	sys.add_eq_matching (NS2, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (NS2, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (NS2, rac, rac_der, nused, pused) ;
 
 	for(int i = 0; i < n_inner_shells2; ++i) {
 		sys.add_eq_inside (NS2+1+i, eq, nused, pused) ;
-		sys.add_eq_matching (NS2+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (NS2+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (NS2+1+i, rac, rac_der, nused, pused) ;
 	}
 
 	sys.add_eq_inside   (ADAPTED2  , eq, nused, pused) ;
@@ -84,8 +80,7 @@ void Space_bin_ns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, 
 	sys.add_eq_inside   (ADAPTED2+1, eq, nused, pused) ;
 
 	for(int i = 0; i < n_shells2; ++i) {
-		sys.add_eq_matching (ADAPTED2+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (ADAPTED2+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (ADAPTED2+1+i, rac, rac_der, nused, pused) ;
 		sys.add_eq_inside   (ADAPTED2+2+i, eq, nused, pused) ;
 	}
 
@@ -128,8 +123,7 @@ void Space_bin_ns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, 
   // Optional spherical shells between bi-spherical and compactified domain
   for (int d=0 ; d<n_shells_outer ; d++) {
       sys.add_eq_inside (OUTER+5+d, eq, nused, pused) ;
-      sys.add_eq_matching (OUTER+5+d, OUTER_BC, rac, nused, pused) ;
-      sys.add_eq_matching (OUTER+5+d, OUTER_BC, rac_der, nused, pused) ;
+      sys.add_eq_matching_interface (OUTER+5+d, rac, rac_der, nused, pused) ;
   }
 
   //Compactified domain
@@ -141,8 +135,7 @@ void Space_bin_ns::add_eq_nozec (System_of_eqs& sys, const char* eq, const char*
 
 	// First NS
 	sys.add_eq_inside (0, eq, nused, pused) ;
-	sys.add_eq_matching (0, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (0, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (0, rac, rac_der, nused, pused) ;
 	sys.add_eq_inside (1, eq, nused, pused) ;
 	sys.add_eq_matching (1, OUTER_BC, rac, nused, pused) ;
 	sys.add_eq_matching (1, OUTER_BC, rac_der, nused, pused) ;
@@ -156,8 +149,7 @@ void Space_bin_ns::add_eq_nozec (System_of_eqs& sys, const char* eq, const char*
 
 	// Second NS :
 	sys.add_eq_inside (3, eq, nused, pused) ;
-	sys.add_eq_matching (3, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (3, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (3, rac, rac_der, nused, pused) ;
 	sys.add_eq_inside (4, eq, nused, pused) ;
 	sys.add_eq_matching (4, OUTER_BC, rac, nused, pused) ;
 	sys.add_eq_matching (4, OUTER_BC, rac_der, nused, pused) ;
@@ -201,8 +193,7 @@ void Space_bin_ns::add_eq_nozec (System_of_eqs& sys, const char* eq, const char*
 	for (int d=0 ; d<n_shells_outer ; d++) {
 		sys.add_eq_inside (11+d, eq, nused, pused) ;
 		if (d!=n_shells_outer-1) {
-			sys.add_eq_matching (11+d, OUTER_BC, rac, nused, pused) ;
-			sys.add_eq_matching (11+d, OUTER_BC, rac_der, nused, pused) ;
+			sys.add_eq_matching_interface (11+d, rac, rac_der, nused, pused) ;
 		}
 	}
 	}
@@ -216,13 +207,11 @@ void Space_bin_ns::add_eq_noshell (System_of_eqs& sys, const char* eq, const cha
 
 	// First NS
 	sys.add_eq_inside (NS1, eq, nused, pused) ;
-	sys.add_eq_matching (NS1, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (NS1, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (NS1, rac, rac_der, nused, pused) ;
 
 	for(int i = 0; i < n_inner_shells1; ++i) {
 		sys.add_eq_inside (NS1+1+i, eq, nused, pused) ;
-		sys.add_eq_matching (NS1+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (NS1+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (NS1+1+i, rac, rac_der, nused, pused) ;
 	}
 
 	sys.add_eq_inside   (ADAPTED1  , eq, nused, pused) ;
@@ -231,8 +220,7 @@ void Space_bin_ns::add_eq_noshell (System_of_eqs& sys, const char* eq, const cha
 	sys.add_eq_inside   (ADAPTED1+1, eq, nused, pused) ;
 
 	for(int i = 0; i < n_shells1; ++i) {
-		sys.add_eq_matching (ADAPTED1+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (ADAPTED1+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (ADAPTED1+1+i, rac, rac_der, nused, pused) ;
 		sys.add_eq_inside   (ADAPTED1+2+i, eq, nused, pused) ;
 	}
 
@@ -243,13 +231,11 @@ void Space_bin_ns::add_eq_noshell (System_of_eqs& sys, const char* eq, const cha
 
 	// Second NS :
 	sys.add_eq_inside   (NS2, eq, nused, pused) ;
-	sys.add_eq_matching (NS2, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (NS2, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (NS2, rac, rac_der, nused, pused) ;
 
 	for(int i = 0; i < n_inner_shells2; ++i) {
 		sys.add_eq_inside (NS2+1+i, eq, nused, pused) ;
-		sys.add_eq_matching (NS2+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (NS2+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (NS2+1+i, rac, rac_der, nused, pused) ;
 	}
 
 	sys.add_eq_inside   (ADAPTED2  , eq, nused, pused) ;
@@ -258,8 +244,7 @@ void Space_bin_ns::add_eq_noshell (System_of_eqs& sys, const char* eq, const cha
 	sys.add_eq_inside   (ADAPTED2+1, eq, nused, pused) ;
 
 	for(int i = 0; i < n_shells2; ++i) {
-		sys.add_eq_matching (ADAPTED2+1+i, OUTER_BC, rac, nused, pused) ;
-		sys.add_eq_matching (ADAPTED2+1+i, OUTER_BC, rac_der, nused, pused) ;
+		sys.add_eq_matching_interface (ADAPTED2+1+i, rac, rac_der, nused, pused) ;
 		sys.add_eq_inside   (ADAPTED2+2+i, eq, nused, pused) ;
 	}
 

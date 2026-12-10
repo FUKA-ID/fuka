@@ -20,11 +20,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "Solvers/bh_3d_xcts/bh_exporter.hpp"
+#include "FUKA_Solvers/BH_XCTS/utilities/BH_XCTS_exporter.hpp"
 #include "bco_utilities.hpp"
 #include "include/fuka_py.hpp"
 #include "kadath_adapted_bh.hpp"
 #include "python_reader.hpp"
+
+using namespace Kadath;
+using namespace Kadath::FUKA_Config;
+using namespace Kadath::FUKA_pyTools;
 
 // the space type
 typedef Kadath::Space_adapted_bh space_t;
@@ -114,6 +118,8 @@ class bh_reader_t : public Kadath::python_reader_t<space_t, bh_vars_t> {
         FUKA_Syst_tools::syst_init_contraction_defs_vac(syst);
 
         FUKA_Syst_tools::syst_vars(vars, syst);
+        // spectral orders per domain (refined layouts differ per domain)
+        FUKA_Syst_tools::syst_add_resolution_list(space, vars);
         FUKA_Syst_tools::syst_vars_BH(vars, syst, 2);
         FUKA_Syst_tools::export_radii(space, vars, 0, ndom - 1, "BH_R");
 

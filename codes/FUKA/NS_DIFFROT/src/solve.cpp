@@ -1,35 +1,27 @@
-/*
- * Copyright 2022
+/**
+ * @file solve.cpp
+ * @author Samuel Tootle
+ * @brief NS_XCTS solver code for differentially rotating neutron stars: writes
+ * an example config or solves the star or sequence of a config.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include "FUKA_Solvers/NS_XCTS/NS_XCTS_driver.hpp"
-#include "FUKA_Solvers/utilities/solver_startup.hpp"
-#include "Solvers/sequences/ns_sequence.hpp"
-#include "Solvers/sequences/parameter_sequence.hpp"
-#include "Solvers/sequences/sequence_utilities.hpp"
+#include "FUKA_Solvers/utilities/sequences/ns_sequence.hpp"
+#include "FUKA_Solvers/utilities/sequences/parameter_sequence.hpp"
+#include "FUKA_Solvers/utilities/sequences/sequence_utilities.hpp"
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_startup.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 #include "mpi.h"
 
 using namespace Kadath::FUKA_Config;
 using namespace Kadath::FUKA_Solvers;
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     int rc = MPI_Init(&argc, &argv);
     if (rc != MPI_SUCCESS) {
         cerr << "Error starting MPI" << endl;
@@ -43,7 +35,6 @@ int main(int argc, char** argv) {
 
     // Initialize static member variables
     InitSolver::input_configname = "initial_ns.info";
-    InitSolver::bconfig;
     InitSolver::rank = rank;
 
     // Run initialize routine based on CLI arguments
@@ -74,23 +65,15 @@ int main(int argc, char** argv) {
     } else {
         // We now have to assume bconfig is a minimal config
         // that contains sequences _init/_final
-        bconfig.open_config();
-        EOS_initialize::init(bconfig);
+        run_on_every_rank("reading the config", [&] { bconfig.open_config(); });
+        Kadath::FUKA_Solvers::init_eos(bconfig);
         bconfig.control(CONTROLS::SEQUENCES) = InitSolver::setup_first;
-        if (bconfig.set_stage(STAGES::TOTAL_BC)) {
-            bconfig.set_stage(STAGES::TOTAL_BC) = false;
-            bconfig.set_stage(STAGES::UNIFORM_ROT) = true;
-        }
 
         Tree tree;
         pt::read_info(bconfig.config_filename_abs(), tree);
-        auto N = number_of_sequences(tree, MBCO_PARAMS, "ns");
-        if (N > 1) {
-            if (rank == 0) {
-                std::cerr << "Only sequences along one component is allowed.\n";
-                std::_Exit(EXIT_FAILURE);
-            }
-        }
+        if (number_of_sequences(tree, MBCO_PARAMS, "ns") > 1)
+            throw Collective_error(
+                "only one parameter can be varied in a sequence");
 
         Parameter_sequence<BCO_PARAMS> resolution =
             parse_seq_tree(tree, "ns", "res", BCO_PARAMS::BCO_RES);
@@ -98,7 +81,8 @@ int main(int argc, char** argv) {
 
         ns_sequence seq = find_ns_sequence(tree);
         if (seq.is_set()) {
-            auto [branch_name, key, val] = find_leaf(tree, "N");
+            auto [branch_name, key, val] =
+                Kadath::FUKA_Config_Utils::find_leaf(tree, "N");
             if (!key.empty())
                 seq.set_N(std::stoi(val));
         }
@@ -109,4 +93,8 @@ int main(int argc, char** argv) {
     }
     MPI_Finalize();
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

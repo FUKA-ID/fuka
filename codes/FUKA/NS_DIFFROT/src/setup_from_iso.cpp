@@ -1,7 +1,18 @@
+/**
+ * @file setup_from_iso.cpp
+ * @author Samuel Tootle
+ * @brief Convert a quasi-isotropic NS_isotropic solution into an NS_XCTS
+ * initial guess.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
+ * This file is part of the KADATH library and published under
+ * https://arxiv.org/abs/2103.09911
+ */
 #include "Configurator/config_bco.hpp"
 #include "EOS/EOS.hh"
 #include "EOS/FUKA_EOS_Utilities.hh"
-#include "Solvers/ns_isotropic/ns_isotropic_exporter.hpp"
+#include "FUKA_Solvers/NS_isotropic/ns_isotropic_exporter.hpp"
 #include "bco_utilities.hpp"
 // #include "EOS/standalone/tov.hh"
 
@@ -11,6 +22,8 @@
 #include "kadath_adapted_polar.hpp"
 
 #include <mpi.h>
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 
 using namespace Kadath;
 using namespace Kadath::FUKA_Config;
@@ -206,7 +219,7 @@ struct ISO_XCTS_convert {
     }
 };
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     // initialize MPI
     int rc = MPI_Init(&argc, &argv);
 
@@ -216,14 +229,13 @@ int main(int argc, char** argv) {
     }
 
     // expecting a configuration file on execution
-    if (argc < 2) {
-        std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
-        std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
-        std::_Exit(EXIT_FAILURE);
-    }
+    if (argc < 2)
+        throw Kadath::FUKA_Solvers::Collective_error(
+            "usage: ./setup_from_iso /<path>/<NS_isotropic solution>.info");
 
     // load the INPUT solution in QI coordinates
     std::string ifilename{argv[1]};
+    Kadath::FUKA_Solvers::require_file(ifilename, "config file");
     config_t bconfig(ifilename);
 
     // setup the EOS
@@ -234,4 +246,8 @@ int main(int argc, char** argv) {
 
     MPI_Finalize();
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

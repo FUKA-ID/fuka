@@ -1,5 +1,5 @@
 #include <Configurator/config_binary.hpp>
-#include "Solvers/bns_xcts/bns_exporter.hpp"
+#include "FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp"
 
 namespace Kadath::FUKA_Solvers {
 #ifdef DEFAULT_KAD_MEM
@@ -53,7 +53,7 @@ CFMS_BNS_Exporter& CFMS_BNS_Exporter::operator=(const CFMS_BNS_Exporter& b) {
 
 void CFMS_BNS_Exporter::initialize_eos() {
     using namespace Kadath::FUKA_EOS;
-    EOS_initialize::init(*bconfig, NODES::BCO1);
+    EOS_initialize::init(*bconfig, FUKA_Config::NODES::BCO1);
     eos_file = (*bconfig).template eos<std::string>(
         Kadath::FUKA_Config::EOS_PARAMS::EOSFILE,
         Kadath::FUKA_Config::NODES::BCO1);
@@ -195,7 +195,7 @@ CFMS_BNS_Exporter::interp_ary_t CFMS_BNS_Exporter::interpolate_pointwise(
         (*bconfig)(Kadath::FUKA_Config::BIN_PARAMS::COMY);
     Point abs_coords(ndim);
     abs_coords.set(1) = x - xcom_shift;
-    abs_coords.set(2) = y - ycom_shift;
+    abs_coords.set(2) = y + ycom_shift;
     abs_coords.set(3) = z;
 
     for (size_t k = 0; k < XCTS_VARS::NUM_XCTS_VARS; ++k) {
@@ -215,7 +215,7 @@ CFMS_BNS_Exporter::interp_ary_t CFMS_BNS_Exporter::interpolate_pointwise_subset(
         (*bconfig)(Kadath::FUKA_Config::BIN_PARAMS::COMY);
     Point abs_coords(ndim);
     abs_coords.set(1) = x - xcom_shift;
-    abs_coords.set(2) = y - ycom_shift;
+    abs_coords.set(2) = y + ycom_shift;
     abs_coords.set(3) = z;
 
     for (const auto k : slice) {

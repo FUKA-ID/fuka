@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -69,7 +70,7 @@ Tensor Tensor::do_summation() const {
 		res.name_affected = true ;
 		for (int i=0 ; i<valence_res ; i++)
 			res.name_indice[i] = name_ind_res[i] ;
-		delete name_ind_res ;
+		delete [] name_ind_res ;
 		
 		res = 0 ;
 		Array<bool> first (res.get_n_comp()) ;

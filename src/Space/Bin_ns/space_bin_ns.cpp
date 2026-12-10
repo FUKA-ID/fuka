@@ -1,4 +1,4 @@
-
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -25,6 +25,7 @@
 #include "scalar.hpp"
 #include "system_of_eqs.hpp"
 #include "name_tools.hpp"
+#include "space_orders.hpp"
 namespace Kadath {
 double eta_lim_chi (double chi, double rext, double a, double eta_c) ;
 double chi_lim_eta (double chi, double rext, double a, double chi_c) ;
@@ -564,7 +565,15 @@ void Space_bin_ns::xx_to_vars_variable_domains (System_of_eqs* sys, const Array<
 
 
 Array<int> Space_bin_ns::get_indices_matching_non_std(int dom, int bound) const {
-  // FIXME not entirely sure if this is correct with outer shells
+	// Interfaces between concentric spherical domains (a star's nucleus, shells and adapted pair, the outer shells
+	// and the compactified domain): the radial neighbour, for import matching of different angular orders.
+	auto concentric = [&](int first, int last) {
+	    return space_orders::is_concentric_interface(dom, bound, first, last) ;
+	} ;
+	if (concentric(NS1, ADAPTED1+1+n_shells1) || concentric(NS2, ADAPTED2+1+n_shells2) ||
+	    concentric(OUTER+5, OUTER+5+n_shells_outer)) {
+	    return space_orders::radial_neighbour(dom, bound) ;
+	}
 
 	if (dom == ADAPTED1 + 1 + n_shells1) {
 	  // First star ;
@@ -583,7 +592,7 @@ Array<int> Space_bin_ns::get_indices_matching_non_std(int dom, int bound) const 
 	return res ;
 	}
 
-	if (dom == ADAPTED2 + 1 + n_shells1) {
+	if (dom == ADAPTED2 + 1 + n_shells2) {
 		// second star ;
 		Array<int> res(2, 2) ;
 		switch (bound) {
@@ -713,7 +722,15 @@ Array<int> Space_bin_ns::get_indices_matching_non_std(int dom, int bound) const 
 }
 
 Space_bin_ns::Space_bin_ns (int ttype, double dist, const std::vector<double>& NS1_bounds, const std::vector<double>& NS2_bounds,
-                            const std::vector<double>& outer_bounds, int nr, const int n_inner_shellsNS1, const int n_inner_shellsNS2)
+                            const std::vector<double>& outer_bounds, int nr, const int n_inner_shellsNS1, const int n_inner_shellsNS2) :
+    Space_bin_ns (ttype, dist, NS1_bounds, NS2_bounds, outer_bounds,
+                  space_orders::binary_uniform_orders(int(NS1_bounds.size()), int(NS2_bounds.size()),
+                                                     int(outer_bounds.size()), nr),
+                  n_inner_shellsNS1, n_inner_shellsNS2) {}
+
+Space_bin_ns::Space_bin_ns (int ttype, double dist, const std::vector<double>& NS1_bounds, const std::vector<double>& NS2_bounds,
+                            const std::vector<double>& outer_bounds, const std::vector<Dim_array>& res,
+                            const int n_inner_shellsNS1, const int n_inner_shellsNS2)
                             : n_inner_shells1(n_inner_shellsNS1), n_inner_shells2(n_inner_shellsNS2) {
 
     ndim = 3 ;
@@ -730,13 +747,12 @@ Space_bin_ns::Space_bin_ns (int ttype, double dist, const std::vector<double>& N
 
     n_shells_outer = outer_bounds.size()-1;
     nbr_domains = 12 + n_inner_shells1 + n_shells1 + n_inner_shells2 + n_shells2 + n_shells_outer;
+    space_orders::check_orders_per_domain("Space_bin_ns", res, nbr_domains) ;
+    space_orders::check_bispheric_orders("Space_bin_ns", res, OUTER) ;
+    for (int ad : {ADAPTED1, ADAPTED2})
+        space_orders::check_surface_pair_orders("Space_bin_ns", res, ad) ;
     type_base = ttype ;
     domains = new Domain* [nbr_domains] ;
-
-    Dim_array res (ndim) ;
-    res.set(0) = nr ; res.set(1) = nr ; res.set(2) = nr-1 ;
-    Dim_array res_bi(ndim) ;
-    res_bi.set(0) = nr ; res_bi.set(1) = nr ; res_bi.set(2) = nr ;
 
     // Bispheric :
     // Computation of aa
@@ -764,20 +780,21 @@ Space_bin_ns::Space_bin_ns (int ttype, double dist, const std::vector<double>& N
 
         Point center (ndim) ;
         center.set(1) = aa*cosh(eta)/sinh(eta) ;
-        domains[nuc_i] = new Domain_nucleus (nuc_i, ttype, bounds[RIN], center, res) ;
+        domains[nuc_i] = new Domain_nucleus (nuc_i, ttype, bounds[RIN], center, res[nuc_i]) ;
         for(int i = RIN; i < inner_shells; ++i) {
-            domains[nuc_i+1+i] = new Domain_shell(nuc_i+1+i, ttype, bounds[i], bounds[i+1], center, res);
+            domains[nuc_i+1+i] = new Domain_shell(nuc_i+1+i, ttype, bounds[i], bounds[i+1], center, res[nuc_i+1+i]);
         }
-        domains[adapt_i]   = new Domain_shell_outer_adapted (*this, adapt_i  , ttype, bounds[inner_shells] , bounds[RMID], center, res) ;
-        domains[adapt_i+1] = new Domain_shell_inner_adapted (*this, adapt_i+1, ttype, bounds[RMID]   , bounds[RMID+1], center, res) ;
+        domains[adapt_i]   = new Domain_shell_outer_adapted (*this, adapt_i  , ttype, bounds[inner_shells] , bounds[RMID], center, res[adapt_i]) ;
+        domains[adapt_i+1] = new Domain_shell_inner_adapted (*this, adapt_i+1, ttype, bounds[RMID]   , bounds[RMID+1], center, res[adapt_i+1]) ;
 
         for(int i = 0; i < outer_shells; ++i)
-            domains[adapt_i+2 + i] = new Domain_shell(adapt_i+2+i, ttype, bounds[RMID+1 + i], bounds[RMID+1 + (i+1)], center, res);
+            domains[adapt_i+2 + i] = new Domain_shell(adapt_i+2+i, ttype, bounds[RMID+1 + i], bounds[RMID+1 + (i+1)], center, res[adapt_i+2+i]);
     };
     gen_ns_domains(NS1, ADAPTED1, NS1_bounds, eta_minus, n_inner_shells1, n_shells1);
     gen_ns_domains(NS2, ADAPTED2, NS2_bounds, eta_plus, n_inner_shells2, n_shells2);
 
     // Bispheric part
+    Dim_array const& res_bi = res[OUTER] ;
     domains[OUTER] = new Domain_bispheric_chi_first(OUTER, ttype, aa, eta_minus, rext, chi_lim, res_bi) ;
     domains[OUTER+1] = new Domain_bispheric_rect(OUTER+1, ttype, aa, rext, eta_minus, -eta_lim, chi_lim, res_bi) ;
     domains[OUTER+2] = new Domain_bispheric_eta_first(OUTER+2, ttype, aa, rext, -eta_lim, eta_lim, res_bi) ;
@@ -786,10 +803,10 @@ Space_bin_ns::Space_bin_ns (int ttype, double dist, const std::vector<double>& N
 
     Point center(3) ;
   	for (int i=0 ; i<n_shells_outer ; i++)
-	  	domains[OUTER+5+i] = new Domain_shell (OUTER+5+i, ttype, outer_bounds[i], outer_bounds[i+1], center, res) ;
+	  	domains[OUTER+5+i] = new Domain_shell (OUTER+5+i, ttype, outer_bounds[i], outer_bounds[i+1], center, res[OUTER+5+i]) ;
 
 	  // Compactified
-	  domains[OUTER+5+n_shells_outer] = new Domain_compact(OUTER+5+n_shells_outer, ttype, outer_bounds[n_shells_outer], center, res) ;
+	  domains[OUTER+5+n_shells_outer] = new Domain_compact(OUTER+5+n_shells_outer, ttype, outer_bounds[n_shells_outer], center, res[OUTER+5+n_shells_outer]) ;
 
     const Domain_shell_outer_adapted* pouter_1 = dynamic_cast<const Domain_shell_outer_adapted*> (domains[ADAPTED1]) ;
     pouter_1->vars_to_terms() ;

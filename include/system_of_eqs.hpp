@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement & Gregoire Martinon
 
@@ -119,6 +120,80 @@ class System_of_eqs {
 
 	int nbr_unknowns ; ///< Number of unknowns (basically the number of coefficients of all the unknown fields, once regularities are taken into account).
 	int nbr_conditions ; ///< Total number of conditions (the number of coefficients of all the equations, once regularities are taken into account).
+	/**
+	* Process-unique id of this system. Lets the solvers tell a new system from an old one even when it is
+	* constructed at the same address (e.g. successive stages on the stack).
+	*/
+	unsigned long instance_id = next_instance_id() ;
+	/**
+	* @return a new process-unique id (see \c instance_id).
+	*/
+	static unsigned long next_instance_id() {static unsigned long counter = 0 ; return ++counter ;}
+	std::vector<int> variable_domains ; ///< Domains whose shape is an unknown (see \c find_variable_domains).
+	bool variable_domains_known = false ; ///< \c variable_domains has been determined.
+	/**
+	* Per domain (index d - dom_min): the definitions and metric quantities hold current values and a zero
+	* derivative. Empty = unknown (everything is recomputed). Maintained by \c do_col_J; cleared by \c sec_member
+	* and \c do_JX.
+	*/
+	std::vector<char> der_clean ;
+
+    public:
+	/**
+	* Switches of the shortcuts of \c do_col_J and \c do_JX. Every shortcut gives the same Jacobian (bitwise, or up
+	* to round-off where stated); all are on by default. They need \c sec_member after any change of the fields or
+	* constants, as every Newton driver does.
+	*/
+	struct Jacobian_shortcuts {
+		/**
+		* \c do_col_J recomputes the definitions and the metric only in the domains touched by the column or by the
+		* previous one, instead of in every domain. Not used with global definitions.
+		*/
+		bool skip_clean_domains = true ;
+		/**
+		* \c do_col_J does not recompute operator subtrees whose derivative is zero in the column; their result is
+		* cached per operator (\c Ope_eq::action) until the fields change (\c vars_to_terms).
+		*/
+		bool prune_zero_derivatives = true ;
+		/**
+		* A node linear in its parts with a non-zero derivative (derivatives, +, -, products with one varying factor,
+		* quotients with a constant denominator) takes its value from a cache and applies itself to the derivatives
+		* only. Same results up to round-off.
+		*/
+		bool prune_linear = true ;
+		/**
+		* \c do_JX uses the shortcuts of \c do_col_J (\c prune_zero_derivatives, \c prune_linear) outside the
+		* variable domains, with the values recorded by \c sec_member at the same fields. Same results up to
+		* round-off.
+		*/
+		bool jx_shortcuts = true ;
+		/**
+		* \c do_col_J gives a derivative only to the term holding the column's coefficient, instead of building one
+		* for every term to count the coefficients. The coefficient range of each term is counted once per
+		* \c field_generation.
+		*/
+		bool fast_column_setup = true ;
+	} ;
+
+    protected:
+	Jacobian_shortcuts shortcuts ; ///< Shortcuts of \c do_col_J and \c do_JX in use.
+	bool prune_active = false ; ///< Pruning is on (inside \c do_col_J, and \c do_JX with \c jx_shortcuts).
+	bool record_values = false ; ///< Inside \c sec_member: linear nodes store their value (for \c prune_linear).
+	int prune_skip_dom[2] = {-1, -1} ; ///< Domains without pruning in this column (moving variable domains).
+	std::vector<char> prune_skip_mask ; ///< Per domain: no pruning there (\c do_JX: the variable domains); empty = none.
+	/**
+	* \c do_col_J (\c fast_column_setup): the variable domains hold a zero derivative and are updated for the fields
+	* of \c vd_clean_generation (the previous column was no shape coefficient), so a column beyond the \c vd_count
+	* shape coefficients need not locate itself there again. Cleared by \c xx_to_ders and \c find_variable_domains.
+	*/
+	bool vd_clean = false ;
+	long vd_clean_generation = -1 ; ///< \c field_generation for which \c vd_clean holds.
+	int vd_count = 0 ; ///< Number of shape coefficients (the first columns).
+	long column_stamp = 0 ; ///< Incremented by every \c do_col_J (validity of \c Ope_eq::der_is_zero).
+	long field_generation = 0 ; ///< Incremented when the fields are copied to the terms (cache validity).
+	std::vector<int> term_coef_end ; ///< For term i: one past its last coefficient (column index).
+	long term_coef_generation = -1 ; ///< \c field_generation of \c term_coef_end.
+
 
   std::vector<std::tuple<std::string, int, int>> eq_list; ///< List of all equations through all domains, to match indices to expressions.
   std::vector<std::tuple<std::string, int, int>> eq_int_list; ///< List of all integral equations through all domains, to match indices to expressions.
@@ -178,6 +253,39 @@ class System_of_eqs {
 	* Returns the number of unknowns.
 	*/
 	int get_nbr_unknowns() const {return nbr_unknowns ;} ;
+	/**
+	* @return the domain of every unknown, in the order of the Jacobian columns (-2 for shape unknowns of variable
+	* domains, -1 for the global, double unknowns).
+	*/
+	std::vector<int> unknown_domains() const ;
+	/**
+	* @return the domain of every condition, in the order of the Jacobian rows (-1 for the integral equations).
+	* Valid once the conditions are counted (after the first \c sec_member).
+	*/
+	std::vector<int> condition_domains() const ;
+	/**
+	* @return the group of every condition, in the order of the Jacobian rows: one group per component of every
+	* equation (its rows are the coefficients of one residual component in one domain), one per integral equation.
+	* Valid once the conditions are counted (after the first \c sec_member).
+	*/
+	std::vector<int> condition_groups() const ;
+	/**
+	* @return the process-unique id of this system (see \c instance_id).
+	*/
+	unsigned long get_instance_id() const {return instance_id ;} ;
+	/**
+	* @return true if the metric is flat (its derivative is always zero).
+	*/
+	bool has_flat_metric () const ;
+	/**
+	* @return the shortcuts of \c do_col_J and \c do_JX in use.
+	*/
+	Jacobian_shortcuts get_jacobian_shortcuts () const {return shortcuts ;} ;
+	/**
+	* Sets the shortcuts of \c do_col_J and \c do_JX (e.g. off, to compare with the full evaluation).
+	* @param sc : the shortcuts to use from now on.
+	*/
+	void set_jacobian_shortcuts (const Jacobian_shortcuts& sc) {shortcuts = sc ;} ;
 
 	/**
 	* Returns a pointer on a \c Term_eq corresponding to an unknown number.
@@ -490,8 +598,8 @@ class System_of_eqs {
 	* Addition of an equation to be solved inside a domain (assumed to be second order).
 	* @param dom : number of the \c Domain.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_inside (int dom, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -509,8 +617,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param order : order of the equation.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_order (int dom, int order, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -528,8 +636,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param bb : the boundary.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_bc (int dom, int bb, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -547,8 +655,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param bb : the boundary.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_matching (int dom, int bb, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -566,8 +674,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param bb : the boundary.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_matching_one_side (int dom, int bb, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -588,8 +696,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param bb : the boundary.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_matching_non_std (int dom, int bb, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -613,8 +721,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param bb : the boundary.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_matching_import (int dom, int bb, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -631,11 +739,26 @@ class System_of_eqs {
 	void add_eq_matching_import (int dom, int bb, const char* eq, const List_comp& list) ;
 
 	/**
+	* Matching of a second order equation across the interface between the outer boundary of \c dom and the inner
+	* boundary of \c dom +1 (spherical spaces). With the same angular orders on both sides, the standard matching of
+	* the value and of the normal derivative (add_eq_matching, both at the outer boundary of \c dom). Otherwise import
+	* matching: the value at the outer boundary of \c dom (its angular collocation points) and the normal derivative
+	* at the inner boundary of \c dom +1 (its own points), each against the expansion of the other side, so that each
+	* side carries as many conditions as its own boundary modes.
+	* @param dom : number of the inner \c Domain of the interface.
+	* @param rac : string defining the matching of the value.
+	* @param rac_der : string defining the matching of the normal derivative.
+	* @param nused : number of components to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
+	*/
+	void add_eq_matching_interface (int dom, const char* rac, const char* rac_der, int nused = -1, Array<int>** pused=0x0) ;
+
+	/**
 	* Addition of an equation to be solved inside a domain (assumed to be zeroth order i.e. with no derivatives).
 	* @param dom : number of the \c Domain.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_full (int dom, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -651,8 +774,8 @@ class System_of_eqs {
 	* Addition of an equation to be solved inside a domain (assumed to be first order).
 	* @param dom : number of the \c Domain.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_one_side (int dom, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -670,8 +793,8 @@ class System_of_eqs {
 	* @param eq : string defining the equation.
 	* @param par : parameters for the exceptional condition (i.e. which coefficient is concerned basically).
 	* @param eq_exception : the excpetionnal equation used.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_matching_exception (int dom, int bb, const char* eq, const Param& par, const char* eq_exception, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -691,8 +814,8 @@ class System_of_eqs {
 	* @param dom : number of the \c Domain.
 	* @param orders : orders of the equation, for each variable.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_order (int dom, const Array<int>& orders, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -731,8 +854,8 @@ class System_of_eqs {
 	* @param bb : the boundary.
 	* @param orders : orders of the equation, for each variable.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_bc (int dom, int bb, const Array<int>& orders, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -755,8 +878,8 @@ class System_of_eqs {
 	* @param bb : the boundary.
 	* @param orders : orders of the equation, for each variable.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_matching (int dom, int bb, const Array<int>& orders, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -775,8 +898,8 @@ class System_of_eqs {
 	* Addition of an equation representing a first integral.
 	* @param dom : number of the \c Domain.
 	* @param eq : string defining the equation.
-	* @param nused : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param pused : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param nused : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param pused : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	void add_eq_first_integral (int dom, const char* eq, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -867,8 +990,30 @@ class System_of_eqs {
 	* @param error : achieved precision.
 	* @param solver: the underlying solver type
 	* @return true if the required precision is achieved, false otherwise.
+	* The linear system is solved with the backend chosen by \c KADATH_LINSOLVE (see
+	* Linear_solvers/newton_linear_solve.hpp, which lists every environment variable of the Newton solvers).
+	* @throws std::runtime_error (every rank) if the residual is not finite (see \c check_rank_consistency) or if
+	* the sparse linear solver fails with every configuration of its retry ladder.
+	* @throws linear_solvers::Insufficient_memory (every rank) if the sparse factors fit in memory neither in core
+	* nor out of core.
+	* @throws std::invalid_argument (every rank) if \c KADATH_LINSOLVE names a solver this build lacks or
+	* \c KADATH_MUMPS_INPUT, \c KADATH_MUMPS_OOC or \c KADATH_MUMPS_BLOCKS has an unknown value.
 	*/
 	bool do_newton (double, double&, SOLVER solver = NEWTON_RAPHSON) ;
+	/**
+	* Checks that every rank holds the same residual. Collective.
+	* - A NaN/Inf residual on any rank is reported with its equations, and \c std::runtime_error is thrown on every
+	*   rank, so that a caller (e.g. a refinement pass) can revert.
+	* - A residual that differs between ranks by more than round-off (1e-6 of the larger of the residual and the
+	*   Newton precision) means the ranks hold different systems: the differing equations and unknowns are
+	*   reported and the run stops (\c MPI_Abort), since the ranks would leave the Newton loop at different
+	*   iterations and deadlock.
+	* - Round-off differences are reported and accepted.
+	* @param abs_errs : per-equation residual of \c check_equations on this rank.
+	* @param precision : Newton precision (the floor of the round-off test).
+	* @throws std::runtime_error (every rank) if any residual is not finite.
+	*/
+	void check_rank_consistency (Array<double> const& abs_errs, double precision) ;
 
 	bool do_newton_seq (double, double&) ;
 
@@ -877,10 +1022,14 @@ class System_of_eqs {
 	* @param zedoms : the number of all the variable domains.
 	*/
 	void update_terms_from_variable_domains(const Array<int>& zedoms) ;
+	/**
+	* Determines (once) the domains whose shape depends on unknowns, by asking the space which domains each
+	* variable-domain unknown moves. Changes the domain derivative state: call before setting it.
+	*/
+	void find_variable_domains() ;
 
 	/**
 	* Does one step of the Newton-Raphson iteration with a linesearch algorithm.
-	* Only implemented in the parallel version.
 	* @param prec : required precision.
 	* @param error : achieved precision.
 	* @param ntrymax : first linesearch parameter.
@@ -984,6 +1133,7 @@ class System_of_eqs {
 	friend class Metric_conf_factor ;
 	friend class Metric_conf_factor_const ;
 	friend class Metric_cfc ;
+	friend class Ope_eq ;
 } ;
 
 /**
@@ -1015,8 +1165,8 @@ class Equation : public MemoryMappable {
 	     * @param dom : Pointer on the \d Domain
 	     * @param nd : index of the \d Domain (consistence is not checked).
 	     * @param nope : number of operators.
-	     * @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	    * @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	     * @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	    * @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	     */
 	    Equation (const Domain*, int nd, int nope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 
@@ -1027,6 +1177,18 @@ class Equation : public MemoryMappable {
 	* @return the total number of discretized conditions.
 	*/
 	   int get_n_cond_tot() const {return n_cond_tot;} ;
+	/**
+	* @return the number of components of the residual (valid once the conditions are counted).
+	*/
+	   int get_n_comp() const {return (n_cond==0x0) ? 0 : n_cond->get_size(0);} ;
+	/**
+	* @return the number of discretized conditions of component \c cmp (its rows follow those of the components before).
+	*/
+	   int get_n_cond(int cmp) const {return (*n_cond)(cmp);} ;
+	/**
+	* @return the number of the domain where the equation is defined.
+	*/
+	   int get_dom() const {return ndom;} ;
 
 	/**
 	* Computes the terms involved in computing the residual of the equations.
@@ -1080,8 +1242,8 @@ class Eq_inside : public Equation {
 	* @param dom : Pointer on the \d Domain
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_inside(const Domain* dom, int nd, Ope_eq* op, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_inside() ; ///< Destructor.
@@ -1162,8 +1324,8 @@ class Eq_order : public Equation {
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param ord : order of the equation (probably only safe with 0, 1 or 2).
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 
 		Eq_order(const Domain* dom, int nd, int ord, Ope_eq* ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
@@ -1189,8 +1351,8 @@ class Eq_bc : public Equation {
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param bb : boundary where the equation is enforced.
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_bc(const Domain* dom, int nd, int bb, Ope_eq* ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_bc() ; ///< Destructor.
@@ -1221,8 +1383,8 @@ class Eq_matching : public Equation {
 	* @param oz_bb : name of the boundary in the other domain.
 	* @param ope : pointer on the operator describing the quantity to be matched in the current domain.
 	* @param oz_ope : pointer on the operator describing the quantity to be matched in the other domain.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 
 		Eq_matching(const Domain* dom, int nd, int bb, int oz_nd, int oz_bb, Ope_eq* ope, Ope_eq* oz_ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
@@ -1255,8 +1417,8 @@ class Eq_matching_one_side : public Equation {
 	* @param oz_bb : name of the boundary in the other domain.
 	* @param ope : pointer on the operator describing the quantity to be matched in the current domain.
 	* @param oz_ope : pointer on the operator describing the quantity to be matched in the other domain.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 	Eq_matching_one_side(const Domain* dom, int nd , int bb, int oz_nd, int oz_bb, Ope_eq* ope, Ope_eq* oz_ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_matching_one_side() ; ///< Destructor.
@@ -1289,8 +1451,8 @@ class Eq_matching_non_std : public Equation {
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param bb : name of the boundary in the domain of the equation.
 	* @param ozers : numbers of the others domains in (0,*) and names of the boundary as seen on the other side in (1,*).
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_matching_non_std (const Domain* dom, int nd, int bb, const Array<int>& ozers, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_matching_non_std() ; ///< Destructor.
@@ -1333,8 +1495,8 @@ class Eq_matching_import : public Equation {
 	* @param bb : name of the boundary in the domain of the equation.
 	* @param eq : the matching condition. Should be of the form "a = import(b)".
 	* @param ozers : numbers of the others domains in (0,*) and names of the boundary as seen on the other side in (1,*).
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_matching_import (const Domain* dom, int nd, int bb, Ope_eq* eq, const Array<int>& ozers, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_matching_import() ; ///< Destructor.
@@ -1390,8 +1552,8 @@ class Eq_full : public Equation {
 	* @param dom : Pointer on the \d Domain
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_full(const Domain* dom, int nd, Ope_eq* ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_full() ; ///< Destructor.
@@ -1414,8 +1576,8 @@ class Eq_one_side : public Equation {
 	* @param dom : Pointer on the \d Domain
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_one_side(const Domain* dom, int nd, Ope_eq* ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_one_side() ; ///< Destructor.
@@ -1441,8 +1603,8 @@ class Eq_order_array : public Equation {
 	* @param nd : number of the \d Domain (consistence is not checked).
 	* @param ord : orders of the equation wrt each variable.
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_order_array(const Domain* dom, int nd, const Array<int>& ord, Ope_eq* ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_order_array() ; ///< Destructor.
@@ -1471,8 +1633,8 @@ class Eq_bc_order_array : public Equation {
 	* @param bb : the boundary.
 	* @param ord : orders of the equation wrt each variable.
 	* @param ope : pointer on the operator describing the equation.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_bc_order_array(const Domain* dom, int nd, int bb, const Array<int>& ord, Ope_eq* ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_bc_order_array() ; ///< Destructor.
@@ -1506,8 +1668,8 @@ class Eq_matching_order_array : public Equation {
 	* @param ord : orders of the equation wrt each variable.
 	* @param ope : pointer on the operator.
 	* @param oz_ope : pointer on the operator from the other domain.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_matching_order_array(const Domain* dom, int nd, int bb, int oz_nd, int oz_bb, const Array<int>& ord, Ope_eq* ope, Ope_eq* oz_ope, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_matching_order_array() ; ///< Destructor.
@@ -1541,8 +1703,8 @@ class Eq_matching_exception : public Equation {
 	* @param oz_ope : pointer on the operator from the other domain.
 	* @param par : parameters needed for describing the exception.
 	* @param ope_exc : operator for the exceptionnal condition.
-	* @param n_cmp : number of components of \c eq to be considered. All the components are used of it is -1.
-	* @param p_cmp : pointer on the indexes of the components to be considered. Not used of nused = -1 .
+	* @param n_cmp : number of components of \c eq to be considered. All the components are used if it is -1.
+	* @param p_cmp : pointer on the indexes of the components to be considered. Not used if nused = -1 .
 	*/
 		Eq_matching_exception(const Domain* dom, int nd, int bb, int oz_nd, int oz_bb, Ope_eq* ope, Ope_eq* oz_ope, const Param& par, Ope_eq* ope_exc, int n_cmp = -1, Array<int>** p_cmp=0x0) ;
 		virtual ~Eq_matching_exception() ; ///< Destructor.

@@ -1,4 +1,4 @@
-#include "Solvers/ns_isotropic/ns_isotropic_exporter.hpp"
+#include "FUKA_Solvers/NS_isotropic/ns_isotropic_exporter.hpp"
 
 namespace Kadath::FUKA_Solvers {
 #ifdef DEFAULT_KAD_MEM

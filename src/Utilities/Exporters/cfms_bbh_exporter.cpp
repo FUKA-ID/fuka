@@ -1,4 +1,4 @@
-#include "Solvers/bbh_xcts/bbh_exporter.hpp"
+#include "FUKA_Solvers/BBH_XCTS/utilities/BBH_XCTS_exporter.hpp"
 
 namespace Kadath::FUKA_Solvers {
 #ifdef DEFAULT_KAD_MEM
@@ -115,16 +115,10 @@ CFMS_BBH_Exporter::interp_ary_t CFMS_BBH_Exporter::interpolate_pointwise(
     double rp = Kadath::bco_utils::get_radius(space->get_domain(space->BH2 + 2),
                                               INNER_BC);
 
-    double x_shifted =
-        x -
-        (*bconfig)(
-            Kadath::FUKA_Config::BIN_PARAMS::COM);  // shifting carpet [0,0] to
-    // the initial center of mass
-    double y_shifted =
-        y -
-        (*bconfig)(
-            Kadath::FUKA_Config::BIN_PARAMS::COMY);  // shifting carpet [0,0] to
-    // the initial center of mass
+    // the evolution origin is the center of mass, (-COM, COMY) in Kadath
+    // coordinates
+    double x_shifted = x - (*bconfig)(Kadath::FUKA_Config::BIN_PARAMS::COM);
+    double y_shifted = y + (*bconfig)(Kadath::FUKA_Config::BIN_PARAMS::COMY);
     double xxm = x_shifted - xm;
     double xxp = x_shifted - xp;
 
@@ -148,7 +142,7 @@ CFMS_BBH_Exporter::interp_ary_t CFMS_BBH_Exporter::interpolate_pointwise(
         double theta = std::acos(z / extrap_r);
 
         // atan2 is needed here
-        double phi = std::atan2(y, xs);
+        double phi = std::atan2(y_shifted, xs);
 
         // Where the filling takes places
         export_utils::spherical_turduck(quants,
@@ -170,8 +164,8 @@ CFMS_BBH_Exporter::interp_ary_t CFMS_BBH_Exporter::interpolate_pointwise(
         interp_f(rp, r_plus, xp, space->BH2 + 2);
     } else {
         Point abs_coords(ndim);
-        abs_coords.set(1) = x;
-        abs_coords.set(2) = y;
+        abs_coords.set(1) = x_shifted;
+        abs_coords.set(2) = y_shifted;
         abs_coords.set(3) = z;
 
         for (size_t k = 0; k < XCTS_VARS::NUM_XCTS_VARS; ++k) {

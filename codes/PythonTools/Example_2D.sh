@@ -1,4 +1,4 @@
-f=${HOME_KADATH}/codes/PythonTools/Example_id/converged_BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.0.1.11.dat
+f=${HOME_KADATH}/codes/PythonTools/Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.r11.dat
 qf=$f
 ./plot_fukaid_2D.py \
 --bhns \

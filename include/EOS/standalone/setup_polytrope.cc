@@ -1,3 +1,4 @@
+// clang-format off
 //
 // This file is part of Margherita, the light-weight EOS framework
 //
@@ -43,6 +44,7 @@
 #include "Margherita_EOS.h"
 #include "margherita.hh"
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -79,8 +81,7 @@ inline void Margherita_setup_polytrope(std::string polytrope_file) {
   for (int i = 1; i < Cold_PWPoly::num_pieces; ++i) {
     // Consistency check
     if (Cold_PWPoly::rho_tab[i] <= Cold_PWPoly::rho_tab[i-1]) {
-      std::cerr << "rho_tab must increase monotonically!\n";
-			std::_Exit(EXIT_FAILURE);
+      throw std::runtime_error("EOS rho_tab must increase monotonically");
     }
   	const double gam_im1 = Cold_PWPoly::gamma_tab[i] - 1.0;
 

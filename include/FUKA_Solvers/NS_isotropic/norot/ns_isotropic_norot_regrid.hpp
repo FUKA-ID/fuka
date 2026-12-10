@@ -1,0 +1,185 @@
+/**
+ * @file ns_isotropic_norot_regrid.hpp
+ * @author Samuel Tootle
+ * @brief Quasi-isotropic, non-rotating NS: regrid to a new resolution.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2023, GNU General Public Licensev3
+ * This file is part of the KADATH library and published under
+ * https://arxiv.org/abs/2103.09911
+ */
+#pragma once
+#include <math.h>
+#include <sstream>
+#include "Configurator/config_bco.hpp"
+#include "FUKA_Solvers/utilities/initializers/setup_2dns_isotropic.hpp"
+#include "bco_utilities.hpp"
+#include "kadath.hpp"
+
+/**
+ * \addtogroup NS_isotropic
+ * \ingroup FUKA
+ * @{*/
+#include <stdexcept>
+#include <string>
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
+
+namespace Kadath {
+namespace FUKA_Solvers {
+
+template <typename config_t>
+void ns_isotropic_norot_regrid(config_t& bconfig, std::string outputfile) {
+    using space_t = Space_polar_adapted;
+
+    std::string kadath_filename = bconfig.space_filename();
+
+    // rank 0 only (the driver's run_on_root): no collective file check
+    FILE* ff1 = fopen(kadath_filename.c_str(), "r");
+    if (ff1 == nullptr)
+        throw std::runtime_error("cannot open " + kadath_filename);
+    space_t old_space(ff1);
+    Scalar old_lap_Aterm(old_space, ff1);
+    Scalar old_nu(old_space, ff1);
+    Scalar old_logh(old_space, ff1);
+    Scalar old_lap_Bterm(old_space, ff1);
+    fclose(ff1);
+
+    std::cout << "Resolution of old space: "
+              << old_space.get_domain(0)->get_nbr_points()(0) << " (r), "
+              << old_space.get_domain(0)->get_nbr_points()(1) << " (theta)\n";
+
+    int ndim = 2;
+
+    // get the adapted domain and cast it to its correct type to be able to call
+    // its member functions
+    const Domain_polar_shell_outer_adapted* old_outer_adapted =
+        dynamic_cast<const Domain_polar_shell_outer_adapted*>(
+            old_space.get_domain(old_space.ADAPTED_OUTER));
+
+    // setup a scalar field representing the old radius
+    Scalar old_space_radius(old_space);
+    old_space_radius = 0.;
+
+    // get the radius from each domain
+    for (int i = 0; i < old_space.get_nbr_domains(); ++i)
+        old_space_radius.set_domain(i) = old_space.get_domain(i)->get_radius();
+    // get the adapted radius of the adapted domain
+    old_space_radius.set_domain(old_space.ADAPTED_OUTER) =
+        old_outer_adapted->get_outer_radius();
+
+    // define a standard decomposition, compatible with the parity of this field
+    old_space_radius.std_base();
+    // end setup old radius field
+
+    // get the minimal and maximal radius from the adapted domain
+    auto [r_min, r_max] = Kadath::bco_utils::get_rmin_rmax(old_space, 1);
+
+    std::cout << "Rmin/max: " << r_min << " " << r_max << std::endl;
+
+    // set new resolutions in each spatial dimension
+    Dim_array res(ndim);
+    res.set(0) = bconfig(FUKA_Config::BCO_RES);
+    res.set(1) = res(0);
+
+    if (res(0) % 2 == 0) {
+        throw std::invalid_argument("regrid: the resolution " +
+                                    std::to_string(res(0)) +
+                                    " must be odd (9, 11, 13, ...)");
+    }
+
+    std::cout << "Resolution of new space: " << res(0) << " (r), " << res(1)
+              << " (theta)" << std::endl;
+
+    // get the type of the colocation points
+    int type_coloc = old_space.get_type_base();
+
+    // ignore domain radii scaling from config if needed
+    if (!bconfig.control(FUKA_Config::USE_CONFIG_VARS)) {
+        bconfig.set(FUKA_Config::RIN) = 0.5 * r_min;
+        bconfig.set(FUKA_Config::ROUT) = bco_utils::gold_ratio * r_max;
+        bconfig.set(FUKA_Config::RMID) = r_max;
+    }
+    // end update config
+
+    // setup radius bounds of the domains
+
+    int const shells = bconfig(FUKA_Config::BCO_PARAMS::NSHELLS);
+    int const ndom = 4 + shells;
+    Array<double> bounds(ndom - 1);
+    bounds.set(0) = bconfig(FUKA_Config::RIN);
+    bounds.set(1) = bconfig(FUKA_Config::RMID);
+    bounds.set(2) = bconfig(FUKA_Config::ROUT);
+
+    for (int shell = 1, b = 3; shell <= shells; ++shell, ++b) {
+        bounds.set(b) = bounds(b - 1) * 2;
+    }
+
+    // get origin of nucleus domain
+    Point center = old_space.get_domain(0)->get_center();
+
+    // initialize space with new resolution and domain decomposition
+    Space_polar_adapted space(type_coloc, center, res, bounds);
+
+    // get adapted domains to update the radius
+    const Domain_polar_shell_outer_adapted* new_outer_adapted =
+        dynamic_cast<const Domain_polar_shell_outer_adapted*>(
+            space.get_domain(space.ADAPTED_OUTER));
+    const Domain_polar_shell_inner_adapted* new_inner_adapted =
+        dynamic_cast<const Domain_polar_shell_inner_adapted*>(
+            space.get_domain(space.ADAPTED_INNER));
+
+    // update adapted domain mapping
+    Kadath::bco_utils::interp_adapted_mapping(new_outer_adapted,
+                                              1,
+                                              old_space_radius);
+    Kadath::bco_utils::interp_adapted_mapping(new_inner_adapted,
+                                              1,
+                                              old_space_radius);
+
+    // setup new fields
+    // initialize to one or zero first
+    Scalar lap_Aterm(space);
+    lap_Aterm.annule_hard();
+    lap_Aterm.std_base();
+
+    Scalar lap_Bterm(lap_Aterm);
+    lap_Bterm.std_base();
+
+    Scalar nu(space);
+    nu.annule_hard();
+    nu.std_base();
+
+    Scalar logh(space);
+    logh.annule_hard();
+    logh.std_base();
+    // end setup new fields
+
+    // import data from fields in the old space
+    lap_Aterm.import(old_lap_Aterm);
+    nu.import(old_nu);
+    logh.import(old_logh);
+    lap_Bterm.import(old_lap_Bterm);
+    // end import old fields
+
+    // enforce spectral decomposition compatible with the parities
+    lap_Aterm.std_base();
+    nu.std_base();
+    logh.std_base();
+
+    // Set appropriate angular basis
+    Scalar one(space);
+    one = 1.;
+    one.std_base();
+    Scalar rsint = Scalar(one.mult_r().mult_sin_theta());
+    for (int d = 0; d < ndom; ++d) {
+        lap_Bterm.set_domain(d).set_base() = rsint(d).get_base();
+    }
+
+    // output data
+    bconfig.set_filename(outputfile);
+    bco_utils::save_to_file(space, bconfig, lap_Aterm, nu, logh, lap_Bterm);
+}
+
+/** @}*/
+}  // namespace FUKA_Solvers
+}  // namespace Kadath

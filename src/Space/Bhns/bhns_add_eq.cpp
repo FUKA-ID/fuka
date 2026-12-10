@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -40,15 +41,13 @@ void Space_bhns::add_bc_outer (System_of_eqs& sys, const char* name, int nused, 
 }
 
 void Space_bhns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, const char* rac_der, int nused, Array<int>** pused)  {
-	// NS
+	// NS ; domains with different angular orders are matched by import (the adapted pair shares its orders)
 	sys.add_eq_inside   (NS, eq, nused, pused) ;
-	sys.add_eq_matching (NS, OUTER_BC, rac, nused, pused) ;
-	sys.add_eq_matching (NS, OUTER_BC, rac_der, nused, pused) ;
+	sys.add_eq_matching_interface (NS, rac, rac_der, nused, pused) ;
 
   for(int i = 0; i < n_inner_shells1; ++i) {
   	sys.add_eq_inside   (NS+1+i, eq, nused, pused) ;
-  	sys.add_eq_matching (NS+1+i, OUTER_BC, rac, nused, pused) ;
-  	sys.add_eq_matching (NS+1+i, OUTER_BC, rac_der, nused, pused) ;
+  	sys.add_eq_matching_interface (NS+1+i, rac, rac_der, nused, pused) ;
   }
 
 	sys.add_eq_inside   (ADAPTEDNS  , eq, nused, pused) ;
@@ -57,8 +56,7 @@ void Space_bhns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, co
 	sys.add_eq_inside   (ADAPTEDNS+1, eq, nused, pused) ;
   
   for(int i = 0; i < n_shells1; ++i) {
-  	sys.add_eq_matching (ADAPTEDNS+1+i, OUTER_BC, rac, nused, pused) ;
-  	sys.add_eq_matching (ADAPTEDNS+1+i, OUTER_BC, rac_der, nused, pused) ;
+  	sys.add_eq_matching_interface (ADAPTEDNS+1+i, rac, rac_der, nused, pused) ;
   	sys.add_eq_inside   (ADAPTEDNS+2+i, eq, nused, pused) ;
   }
 
@@ -69,9 +67,9 @@ void Space_bhns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, co
 
 	// BH :
 	sys.add_eq_inside   (ADAPTEDBH+1, eq, nused, pused) ;
+  // shells with different angular orders are matched by import
   for(int i = 0; i < n_shells2; ++i) {
-  	sys.add_eq_matching (ADAPTEDBH+1+i, OUTER_BC, rac, nused, pused) ;
-  	sys.add_eq_matching (ADAPTEDBH+1+i, OUTER_BC, rac_der, nused, pused) ;
+  	sys.add_eq_matching_interface (ADAPTEDBH+1+i, rac, rac_der, nused, pused) ;
   	sys.add_eq_inside   (ADAPTEDBH+2+i, eq, nused, pused) ;
   }
 
@@ -113,8 +111,7 @@ void Space_bhns::add_eq (System_of_eqs& sys, const char* eq, const char* rac, co
   // Optional spherical shells between bi-spherical and compactified domain
   for (int d=0 ; d<n_shells_outer ; d++) {
       sys.add_eq_inside (OUTER+5+d, eq, nused, pused) ;
-      sys.add_eq_matching (OUTER+5+d, OUTER_BC, rac, nused, pused) ;
-      sys.add_eq_matching (OUTER+5+d, OUTER_BC, rac_der, nused, pused) ;
+      sys.add_eq_matching_interface (OUTER+5+d, rac, rac_der, nused, pused) ;
   }
 	
   //Compactified domain

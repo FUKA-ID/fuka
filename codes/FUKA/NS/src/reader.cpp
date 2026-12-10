@@ -1,28 +1,19 @@
-/*
- * Copyright 2021
+/**
+ * @file reader.cpp
+ * @author Samuel Tootle, L. Jens Papenfort
+ * @brief Reader of isolated neutron star initial data (also used by
+ * NS_DIFFROT): prints the solution's quantities.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author:
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- * L. Jens Papenfort <papenfort@th.physik.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include "Configurator/config_bco.hpp"
 #include "EOS/EOS.hh"
 #include "EOS/FUKA_EOS_Utilities.hh"
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "kadath_adapted.hpp"
@@ -261,13 +252,9 @@ struct reader_3d {
             }
         };
 
-        auto res_r = space.get_domain(0)->get_nbr_points()(0);
-        auto res_t = space.get_domain(0)->get_nbr_points()(1);
-        auto res_p = space.get_domain(0)->get_nbr_points()(2);
-
         // output to stdout
-        std::cout << FORMAT << "RES = " << "[" << res_r << "," << res_t << ","
-                  << res_p << "]\n"
+        std::cout << FORMAT << "ORDERS = " << bco_utils::space_resolution(space)
+                  << "\n"
                   << FORMAT << "Coord R_IN = " << rin1 << std::endl
                   << FORMAT << "Coord R = " << "[" << rmin << ", " << rmax
                   << "]\n";
@@ -311,7 +298,7 @@ struct reader_3d {
     }
 };
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     // initialize MPI
     int rc = MPI_Init(&argc, &argv);
 
@@ -321,20 +308,25 @@ int main(int argc, char** argv) {
     }
 
     // expecting a configuration file on execution
-    if (argc < 2) {
-        std::cerr << "Usage: ./reader /<path>/<ID base name>.info" << std::endl;
-        std::cerr << "e.g. ./reader converged.NS.9.info" << endl;
-        std::_Exit(EXIT_FAILURE);
-    }
+    if (argc < 2)
+        throw Kadath::FUKA_Solvers::Collective_error(
+            "usage: ./reader /<path>/<ID base name>.info, e.g. ./reader "
+            "NS_UNIFORM_ROT.togashi.madm.2.42.chi.0.52.s0.r11.info");
 
     // load the configuration
     std::string ifilename{argv[1]};
+    Kadath::FUKA_Solvers::require_file(ifilename, "config file");
     kadath_config_boost<BCO_NS_INFO> bconfig(ifilename);
+    Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
     // setup the EOS
-    EOS_initialize::init(bconfig);
+    Kadath::FUKA_Solvers::init_eos(bconfig);
     const std::string eos_type = bconfig.eos<std::string>(EOSTYPE);
     EOS_Function_Dispatcher::dispatch<reader_3d>(bconfig, eos_type, bconfig);
 
     MPI_Finalize();
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

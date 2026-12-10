@@ -1,0 +1,58 @@
+ns
+{
+    chi 0.59999999999999998
+    dim 3
+    hc 1.1750593436352232
+    madm 1.4000000000001775
+    mb 1.4890819299835962
+    n_inner_shells 0
+    nc 0.0008752967181761156
+    nshells 0
+    omega 0.019914986844027871
+    ql_madm 1.4000000000001775
+    qpig 12.566370614359172
+    res 9
+    rin 3.9172595953923013
+    rmid 7.834815783617862
+    rout 17.861446698586569
+    eosfile gam2.polytrope
+    eostype Cold_PWPoly
+}
+fields
+{
+    conf on
+    lapse on
+    logh on
+    shift on
+}
+stages
+{
+    norot_bc off
+    uniform_rotation on
+}
+sequence_controls
+{
+    centralized_cos on
+    checkpoint off
+    corot_binary off
+    fixed_lapse off
+    refine on
+    refined_layout on
+    resolve off
+    sequences on
+    use_iso_solver off
+    use_pn off
+}
+sequence_settings
+{
+    initial_resolution 9
+    solver_max_iterations 15
+    solver_precision 1e-08
+}
+metadata
+{
+    build_date 2026-12-09T14:53:35Z
+    fuka_version v3.0.0
+    git_describe v2.4.4-16-ge46b1f4c
+    git_hash e46b1f4c
+}

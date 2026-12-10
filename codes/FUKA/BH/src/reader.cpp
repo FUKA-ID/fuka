@@ -1,27 +1,19 @@
-/*
- * Copyright 2021
+/**
+ * @file reader.cpp
+ * @author Samuel Tootle
+ * @brief Reader of isolated black hole initial data: prints the solution's
+ * quantities.
+ * @date 2026-12-08
+ *
+ * @copyright Copyright (c) 2026, GNU General Public Licensev3
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
- *
- * Author: 
- * Samuel D. Tootle <tootle@itp.uni-frankfurt.de>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include <iostream>
 #include <memory>
 #include "Configurator/config_bco.hpp"
+#include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "kadath.hpp"
@@ -30,24 +22,24 @@
 using namespace Kadath;
 using namespace Kadath::FUKA_Config;
 
-int main(int argc, char** argv) {
+static int code_main(int argc, char** argv) {
     int rc = MPI_Init(&argc, &argv);
     if (rc != MPI_SUCCESS) {
         cerr << "Error starting MPI" << endl;
         MPI_Abort(MPI_COMM_WORLD, rc);
     }
 
-    if (argc < 2) {
-        std::cerr << "Usage: ./reeader /<path>/<ID base name>.info "
-                  << std::endl;
-        std::cerr << "Ex: ./reader converged.BH.9.info" << endl;
-        std::_Exit(EXIT_FAILURE);
-    }
+    if (argc < 2)
+        throw Kadath::FUKA_Solvers::Collective_error(
+            "usage: ./reader /<path>/<ID base name>.info, e.g. ./reader "
+            "BH_TOTAL_BC.0.5.0.s0.r09.info");
     cout.precision(14);
 
     //Name of config.info file
     std::string input_filename = argv[1];
+    Kadath::FUKA_Solvers::require_file(input_filename, "config file");
     kadath_config_boost<BCO_BH_INFO> bconfig(input_filename);
+    Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
     std::string kadath_filename =
         input_filename.substr(0, input_filename.size() - 5) + ".dat";
 
@@ -159,12 +151,10 @@ int main(int argc, char** argv) {
             cnt++;
         }
     };
-    auto res_r = space.get_domain(0)->get_nbr_points()(0);
-    auto res_t = space.get_domain(0)->get_nbr_points()(1);
-    auto res_p = space.get_domain(0)->get_nbr_points()(2);
 
-    std::cout << FORMAT1 << "RES = " << "[" << res_r << "," << res_t << ","
-              << res_p << "]\n";
+    // spectral orders (N_r, N_theta, N_phi) by domain
+    std::cout << FORMAT1 << "ORDERS = " << bco_utils::space_resolution(space)
+              << "\n";
     std::cout << FORMAT1 << "Coord R_IN = "
               << bco_utils::get_radius(space.get_domain(0), OUTER_BC)
               << std::endl
@@ -215,4 +205,8 @@ int main(int argc, char** argv) {
 
     MPI_Finalize();
     return EXIT_SUCCESS;
+}
+
+int main(int argc, char** argv) {
+    return Kadath::FUKA_Solvers::run_fuka_main(argc, argv, code_main);
 }

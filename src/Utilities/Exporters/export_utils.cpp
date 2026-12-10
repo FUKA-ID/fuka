@@ -37,16 +37,13 @@ double export_utils::lagrange_gen_k(int interp_order,
 std::string export_utils::throw_no_multithreaded_support_error(
     const std::string not_implemented) {
     std::string error_msg = "\n" + not_implemented +
-                            " is not available when the compile time "
-                            "definition DEFAULT_KAD_MEM is not defined.\n";
+                            " is not available: this Kadath library was not "
+                            "built with DEFAULT_KAD_MEM.\n";
     error_msg +=
-        "DEFAULT_KAD_MEM is documented in $HOME_KADATH/include/memory.hpp and "
-        "should only be defined when multi-threaded\n";
+        "Multi-threaded exporters need an exporter-only build of FUKA: "
+        "configure it with -DKADATH_EXPORTER_ONLY=ON\n";
     error_msg +=
-        "support is needed for exporters.  It is highly recommended to have a "
-        "separate build of FUKA with DEFAULT_KAD_MEM\n";
-    error_msg +=
-        "for export only as enabling DEFAULT_KAD_MEM and attempting to using "
-        "the initial data codes will be drastically slower.\n";
+        "(see installation.md). Keep it separate from the build used for the "
+        "initial data solvers, which are much slower with DEFAULT_KAD_MEM.\n";
     return error_msg;
 }

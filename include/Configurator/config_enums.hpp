@@ -151,7 +151,6 @@ enum CONTROLS {
     SEQUENCES,
     CHECKPOINT,
     MB_FIXING,  //deprecate
-    DELETE_SHIFT,
     COROT_BIN,
     USE_CONFIG_VARS,
     FIXED_GOMEGA,
@@ -167,6 +166,8 @@ enum CONTROLS {
     CO_USE_SHELLS,
     NEW_ID,
     USE_ISO_SOLVER,
+    REFINE,          ///< solution-driven refinement after the last stage
+    REFINED_LAYOUT,  ///< the solution's layout was written by the refinement
     NUM_CONTROLS
 };
 
@@ -176,6 +177,21 @@ enum SEQ_SETTINGS {
     INIT_RES,
     FINAL_CHI,
     FINAL_RRATIO,
+    MAX_RES,          ///< largest order of the solution-driven refinement
+    REFINE_TOL,       ///< relative spectral tail tolerance of the refinement
+    REFINE_ACCEPT,    ///< constraint-norm growth that reverts a refinement
+    REFINE_PASSES,    ///< largest number of refinement passes
+    REFINE_MIN_GAIN,  ///< tail gain needed for a jump beyond one ladder step
+    REFINE_SAMPLES,  ///< random sample points per domain of the refinement's constraint check
+    REFINE_STALL,  ///< constraint gain below which a refined domain is frozen
+    REFINE_STALL_LOW,  ///< lenient stall factor of Gibbs-limited domains below REFINE_STRICT_FROM
+    REFINE_STRICT_FROM,  ///< order from which the stall rule is strict
+    REFINE_Q_GIBBS,  ///< algebraic spectral exponent below which a domain is Gibbs-limited
+    REFINE_SLOW_DECAY,  ///< decay ratio below which a spectrum is slow
+    REFINE_CONSTRAINT_TOL,  ///< relative sampled constraint above which a domain is refined
+    MAX_ANGULAR_RES,  ///< largest angular order (N_theta) of the solution-driven refinement
+    MAX_SHELL_RES,  ///< largest radial order of a splittable shell; above it the refinement splits the shell
+    REFINE_MIN_SPLIT_RATIO,  ///< smallest outer / inner radius ratio of a half of a split shell
     NUM_SEQ_SETTINGS
 };
 
