@@ -1,6 +1,6 @@
 /**
  * @file fuka_py.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Common includes of the PythonTools readers: the Python Configurator,
  * the reader systems of equations (fuka_syst_setup.hpp, fuka_syst_tools.hpp)
  * and the dictionary helpers (fuka_syst_vars.hpp).

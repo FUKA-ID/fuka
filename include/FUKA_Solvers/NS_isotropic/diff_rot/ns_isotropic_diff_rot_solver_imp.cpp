@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_diff_rot_solver_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, differentially rotating NS solver: I/O, names,
  * diagnostics.
  * @date 2026-12-08

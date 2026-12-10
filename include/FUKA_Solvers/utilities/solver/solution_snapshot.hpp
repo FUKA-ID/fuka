@@ -1,6 +1,6 @@
 /**
  * @file solution_snapshot.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Keep a solver's solution and grid in memory so that it can be
  * restored, e.g. when a refined solution turns out worse.
  * @date 2026-12-08

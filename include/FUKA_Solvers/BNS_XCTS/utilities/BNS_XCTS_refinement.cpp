@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_refinement.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BNS_XCTS hooks of the solution-driven refinement (the others are
  * shared by the binaries in FUKA_XCTS_Binary_base).
  * @date 2026-12-08

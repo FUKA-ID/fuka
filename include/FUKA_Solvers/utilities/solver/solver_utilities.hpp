@@ -1,6 +1,6 @@
 /**
  * @file solver_utilities.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Helpers shared by the FUKA solvers: EOS name and operators,
  * iteration limit, solution files, resolution steps.
  * @date 2026-12-08

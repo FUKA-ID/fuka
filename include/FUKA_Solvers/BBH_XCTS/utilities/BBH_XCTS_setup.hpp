@@ -1,6 +1,6 @@
 /**
  * @file BBH_XCTS_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief New BBH setup: binary parameters and the initial guess superposed
  * from two isolated (boosted) BH_XCTS holes.
  * @date 2026-12-08

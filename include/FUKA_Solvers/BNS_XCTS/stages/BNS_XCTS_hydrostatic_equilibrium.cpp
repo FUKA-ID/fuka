@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_hydrostatic_equilibrium.cpp
- * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @author Samuel Tootle, L. Jens Papenfort
  * @brief BNS_XCTS hydrostatic-equilibrium system (TOTAL).
  * @date 2026-12-08
  *

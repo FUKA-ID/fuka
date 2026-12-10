@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_driver_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic NS solvers: driver implementation.
  * @date 2026-12-08
  *

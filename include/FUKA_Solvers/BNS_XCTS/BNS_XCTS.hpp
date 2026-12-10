@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Binary neutron stars in the XCTS formulation (conformally flat,
  * maximal slicing), irrotational, spinning or corotating.
  * @date 2026-12-08

@@ -1,6 +1,6 @@
 /**
  * @file bbh_layout.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Binary black hole layouts: the layout of a Space_bin_bh, its uniform
  * space, the initial layout from the isolated holes and the domains a BBH
  * refinement measures and may split.

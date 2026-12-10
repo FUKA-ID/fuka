@@ -1,6 +1,6 @@
 /**
  * @file scalar_calculations.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Field helpers of the FUKA solvers: implementation.
  * @date 2026-12-08
  *

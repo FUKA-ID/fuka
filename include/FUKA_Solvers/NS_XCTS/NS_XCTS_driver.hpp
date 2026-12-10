@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_driver.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Drivers of the isolated NS solver: a single solution with
  * resolution steps, sequences, and the boosted stars of binary initial
  * guesses.

@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_exporter.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Exporter (interpolation onto arbitrary points) of isolated NS
  * solutions.
  * @date 2026-12-08

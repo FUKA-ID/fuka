@@ -1,6 +1,6 @@
 /**
  * @file FUKA_Solver_base.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Interface every FUKA solver implements: I/O, system set-up, Newton
  * iterations, resolution steps.
  * @date 2026-12-08

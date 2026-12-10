@@ -1,6 +1,6 @@
 /**
  * @file simple_calculations.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Simple estimates from config values: implementation.
  * @date 2026-12-08
  *

@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Isolated neutron stars in the XCTS formulation: non-rotating,
  * uniformly and differentially rotating stages.
  *

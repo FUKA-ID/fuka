@@ -1,6 +1,6 @@
 /**
  * @file fuka_syst_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Systems of equations of the readers and solvers: constants, fields and
  * definitions.
  * @date 2026-12-08

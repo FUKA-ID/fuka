@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_uniform_rot_driver.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Drivers of the quasi-isotropic, uniformly rotating NS solver.
  * @date 2026-12-08
  *

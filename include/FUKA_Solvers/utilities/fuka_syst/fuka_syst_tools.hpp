@@ -1,6 +1,6 @@
 /**
  * @file fuka_syst_tools.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Helpers of the reader systems of equations.
  * @date 2026-12-08
  *

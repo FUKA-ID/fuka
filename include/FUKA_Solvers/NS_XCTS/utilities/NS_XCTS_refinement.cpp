@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_refinement.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS hooks of the solution-driven refinement.
  * @date 2026-12-08
  *

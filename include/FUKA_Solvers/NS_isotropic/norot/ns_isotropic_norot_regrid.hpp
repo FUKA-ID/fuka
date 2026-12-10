@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_norot_regrid.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, non-rotating NS: regrid to a new resolution.
  * @date 2026-12-08
  *

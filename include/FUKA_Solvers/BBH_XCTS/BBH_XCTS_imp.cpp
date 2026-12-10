@@ -1,6 +1,6 @@
 /**
  * @file BBH_XCTS_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BBH_XCTS construction, config updates and the definitions every
  * stage shares.
  * @date 2026-12-08

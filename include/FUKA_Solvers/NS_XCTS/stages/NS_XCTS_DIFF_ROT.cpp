@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_DIFF_ROT.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS DIFF_ROT stage: differentially rotating star (KEH law).
  * @date 2026-12-08
  *

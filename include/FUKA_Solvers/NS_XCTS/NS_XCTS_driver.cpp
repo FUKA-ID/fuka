@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_driver.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS drivers: single solution, sequence, binary boost.
  * @date 2026-12-08
  *

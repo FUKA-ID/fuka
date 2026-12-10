@@ -1,6 +1,6 @@
 /**
  * @file BHNS_XCTS_hydro_rescaling.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BHNS_XCTS hydro-rescaling system (TOTAL_BC with FIXED_GOMEGA,
  * ECC_RED).
  * @date 2026-12-08

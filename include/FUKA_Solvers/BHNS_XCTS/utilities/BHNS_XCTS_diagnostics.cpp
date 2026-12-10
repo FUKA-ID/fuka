@@ -1,6 +1,6 @@
 /**
  * @file BHNS_XCTS_diagnostics.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BHNS_XCTS diagnostics: ADM quantities at infinity, the star's and
  * the hole's quantities.
  * @date 2026-12-08

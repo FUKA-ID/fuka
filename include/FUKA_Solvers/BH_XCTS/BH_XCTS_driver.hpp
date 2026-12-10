@@ -1,6 +1,6 @@
 /**
  * @file BH_XCTS_driver.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Drivers of the isolated BH solver: a single solution with resolution
  * steps, sequences, and the boosted holes of binary initial guesses.
  * @date 2026-12-08

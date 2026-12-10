@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_norot_stages.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, non-rotating NS: stage systems.
  * @date 2026-12-08
  *

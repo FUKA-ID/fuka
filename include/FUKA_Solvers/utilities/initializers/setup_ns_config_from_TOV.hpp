@@ -1,6 +1,6 @@
 /**
  * @file setup_ns_config_from_TOV.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS config values from a TOV solution.
  * @date 2026-12-08
  *

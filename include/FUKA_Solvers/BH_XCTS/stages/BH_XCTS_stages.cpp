@@ -1,6 +1,6 @@
 /**
  * @file BH_XCTS_stages.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BH_XCTS stages: TOTAL, TOTAL_BC and LINBOOST systems.
  * @date 2026-12-08
  *

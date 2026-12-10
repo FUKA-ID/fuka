@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_uniform_rot_stages.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, uniformly rotating NS: stage systems.
  * @date 2026-12-08
  *

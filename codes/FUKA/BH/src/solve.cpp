@@ -1,6 +1,6 @@
 /**
  * @file solve.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BH_XCTS solver code for isolated black holes: writes an example config
  * or solves the black hole or sequence of a config.
  * @date 2026-12-08

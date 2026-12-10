@@ -1,6 +1,6 @@
 /**
  * @file isolated_solution.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Solution fields of an isolated object (conformal factor, lapse,
  * shift, matter fields) on a new space, their file I/O, and the layout
  * writer the isolated solvers share.

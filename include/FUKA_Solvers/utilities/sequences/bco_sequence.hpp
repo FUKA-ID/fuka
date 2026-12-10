@@ -1,6 +1,6 @@
 /**
  * @file bco_sequence.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Parameter sequence of a compact object (BH or NS) together with the
  * values that fix its mass and spin, for isolated objects and for the
  * companions of a binary.

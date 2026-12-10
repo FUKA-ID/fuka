@@ -1,6 +1,6 @@
 /**
  * @file BHNS_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Black hole - neutron star binaries in the XCTS formulation
  * (conformally flat, maximal slicing), the hole excised with apparent-horizon
  * boundary conditions.

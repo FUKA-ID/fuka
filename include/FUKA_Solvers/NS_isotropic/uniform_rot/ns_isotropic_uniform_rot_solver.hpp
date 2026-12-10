@@ -1,6 +1,6 @@
 /**
  * @file NS_isotropic_UNIFORM_ROT.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, uniformly rotating NS solver.
  * @date 2026-12-08
  *

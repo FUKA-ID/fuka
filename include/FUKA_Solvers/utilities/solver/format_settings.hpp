@@ -1,6 +1,6 @@
 /**
  * @file format_settings.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Output format of the solver diagnostics.
  * @date 2026-12-08
  *

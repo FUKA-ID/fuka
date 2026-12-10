@@ -1,6 +1,6 @@
 /**
  * @file collective_error.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Exception type of an error raised on every MPI rank at once
  * (without MPI headers, for the PythonTools chain too).
  * @date 2026-12-08

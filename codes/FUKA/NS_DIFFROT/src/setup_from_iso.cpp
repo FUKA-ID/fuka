@@ -1,6 +1,6 @@
 /**
  * @file setup_from_iso.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Convert a quasi-isotropic NS_isotropic solution into an NS_XCTS
  * initial guess.
  * @date 2026-12-08

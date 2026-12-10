@@ -1,6 +1,6 @@
 /**
  * @file Boosted_BH_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Isolated BH boosted by the orbital rotation of a binary, used as
  * the initial guess of binary initial data.
  * @date 2026-12-08

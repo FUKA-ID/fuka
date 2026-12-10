@@ -1,6 +1,6 @@
 /**
  * @file NS_isotropic_NOROT.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, non-rotating NS solver.
  * @date 2026-12-08
  *

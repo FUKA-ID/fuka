@@ -1,6 +1,6 @@
 /**
  * @file fuka_main.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Error handling of the FUKA codes' main functions: an exception ends
  * the program with a message and EXIT_FAILURE instead of std::terminate.
  * @date 2026-12-08

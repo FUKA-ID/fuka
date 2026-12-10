@@ -1,6 +1,6 @@
 /**
  * @file refinement_driver.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Refine-and-resolve passes of an isolated or binary solution with an
  * accept / revert decision from the solution's Hamiltonian and momentum
  * constraints at random points (sampled_constraints.hpp).

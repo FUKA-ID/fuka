@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_solver_base.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Base of the quasi-isotropic NS solvers: checkpoints, iteration limit,
  * solution reuse.
  * @date 2026-12-08

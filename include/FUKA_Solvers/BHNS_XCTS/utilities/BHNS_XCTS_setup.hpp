@@ -1,6 +1,6 @@
 /**
  * @file BHNS_XCTS_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief New BHNS setup: binary parameters and the initial guess superposed
  * from an isolated (boosted) neutron star (NS_XCTS) and black hole
  * (BH_XCTS).

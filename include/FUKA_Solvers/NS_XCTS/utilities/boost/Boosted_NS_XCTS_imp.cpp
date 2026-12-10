@@ -1,6 +1,6 @@
 /**
  * @file Boosted_NS_XCTS_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Boosted_NS_XCTS: BIN_BOOST system and I/O.
  * @date 2026-12-08
  *

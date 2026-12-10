@@ -1,6 +1,6 @@
 /**
  * @file reader.cpp
- * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @author Samuel Tootle, L. Jens Papenfort
  * @brief Reader of isolated neutron star initial data (also used by
  * NS_DIFFROT): prints the solution's quantities.
  * @date 2026-12-08

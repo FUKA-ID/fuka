@@ -1,6 +1,6 @@
 /**
  * @file ns_sequence.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Mass and spin sequences (fixing values) of a neutron star.
  * @date 2026-12-08
  *

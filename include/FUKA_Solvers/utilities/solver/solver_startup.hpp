@@ -1,6 +1,6 @@
 /**
  * @file solver_startup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Start-up of the solver codes: command line, config and output
  * directory.
  * @date 2026-12-08

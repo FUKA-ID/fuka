@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_setup_from_iso.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Initial guess of an isolated NS from a quasi-isotropic solution
  * (NS_isotropic), converted to the XCTS fields.
  * @date 2026-12-08

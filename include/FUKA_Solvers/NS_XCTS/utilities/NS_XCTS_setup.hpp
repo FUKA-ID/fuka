@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Space and initial guess of an isolated neutron star from a TOV
  * solution.
  * @date 2026-12-08

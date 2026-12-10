@@ -1,6 +1,6 @@
 /**
  * @file solve_BH_for_binary.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Companion BH of a binary initial guess: isolated, boosted solution.
  * @date 2026-12-08
  *

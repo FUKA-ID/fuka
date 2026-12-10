@@ -1,6 +1,6 @@
 /**
  * @file BH_XCTS_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Space and initial guess of an isolated black hole.
  * @date 2026-12-08
  *

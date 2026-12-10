@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_setup.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief New BNS setup (BNS_XCTS_setup.hpp).
  * @date 2026-12-08
  *

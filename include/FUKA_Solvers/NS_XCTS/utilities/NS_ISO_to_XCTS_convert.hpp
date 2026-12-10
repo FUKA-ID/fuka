@@ -1,6 +1,6 @@
 /**
  * @file NS_ISO_to_XCTS_convert.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Conversion of a quasi-isotropic NS solution to an XCTS initial guess.
  * @date 2026-12-08
  *

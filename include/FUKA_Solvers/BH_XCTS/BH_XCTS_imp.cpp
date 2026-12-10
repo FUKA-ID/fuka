@@ -1,6 +1,6 @@
 /**
  * @file BH_XCTS_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BH_XCTS_base: I/O, system, equations and diagnostics.
  * @date 2026-12-08
  *

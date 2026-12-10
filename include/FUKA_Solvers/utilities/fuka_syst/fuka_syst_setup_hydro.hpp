@@ -1,6 +1,6 @@
 /**
  * @file fuka_syst_setup_hydro.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Systems of equations of the readers and solvers: hydrodynamic
  * definitions.
  * @date 2026-12-08

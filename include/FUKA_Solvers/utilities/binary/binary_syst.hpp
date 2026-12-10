@@ -1,6 +1,6 @@
 /**
  * @file binary_syst.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief System-of-equations building blocks shared by the binary solvers
  * (BBH, BNS, BHNS): coordinate fields, metric definitions and integrands,
  * spin frequencies, matter definitions, orbital shift, the constraint, Euler

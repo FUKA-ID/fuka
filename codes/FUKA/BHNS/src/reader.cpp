@@ -1,6 +1,6 @@
 /**
  * @file reader.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Reader of black hole - neutron star initial data: prints the
  * solution's quantities.
  * @date 2026-12-08

@@ -1,6 +1,6 @@
 /**
  * @file fuka_syst.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Systems of equations of the readers and solvers: all parts.
  * @date 2026-12-08
  *

@@ -1,6 +1,6 @@
 /**
  * @file BBH_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Binary black holes in the XCTS formulation (conformally flat,
  * maximal slicing), both holes excised with apparent-horizon boundary
  * conditions.

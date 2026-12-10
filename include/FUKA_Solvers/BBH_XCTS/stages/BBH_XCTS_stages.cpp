@@ -1,6 +1,6 @@
 /**
  * @file BBH_XCTS_stages.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BBH_XCTS systems of the stages TOTAL_BC and ECC_RED.
  * @date 2026-12-08
  *

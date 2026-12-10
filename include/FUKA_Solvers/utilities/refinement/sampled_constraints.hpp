@@ -1,6 +1,6 @@
 /**
  * @file sampled_constraints.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Hamiltonian and momentum constraints of an XCTS solution at random
  * points, evaluated pointwise from the solution's own spectral expansions:
  * the solution-based measure of the refinement's accept / revert decision.

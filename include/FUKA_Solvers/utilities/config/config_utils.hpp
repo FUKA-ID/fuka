@@ -1,6 +1,6 @@
 /**
  * @file config_utils.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Binary configuration helpers: mass ratio and the binary parameters
  * of a new setup.
  * @date 2026-12-08

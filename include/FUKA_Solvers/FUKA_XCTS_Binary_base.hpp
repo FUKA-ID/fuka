@@ -1,6 +1,6 @@
 /**
  * @file FUKA_XCTS_Binary_base.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief State, I/O, regrid and refinement transfer shared by the binary XCTS
  * solvers: the metric part (BBH, BNS, BHNS) and the matter part (BNS, BHNS).
  * @date 2026-12-08

@@ -1,6 +1,6 @@
 /**
  * @file parameter_sequence.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Parameter sequences: initial, final value and steps of one config
  * parameter.
  * @date 2026-12-08

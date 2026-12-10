@@ -1,6 +1,6 @@
 /**
  * @file Boosted_NS_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Isolated NS boosted by the orbital rotation of a binary
  * (irrotational velocity potential plus spin), used as the initial guess of
  * binary initial data.

@@ -1,6 +1,6 @@
 /**
  * @file ns_isotropic_norot_driver_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Quasi-isotropic, non-rotating NS: driver implementation.
  * @date 2026-12-08
  *

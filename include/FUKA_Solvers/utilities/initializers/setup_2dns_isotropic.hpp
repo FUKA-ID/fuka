@@ -1,6 +1,6 @@
 /**
  * @file setup_2dns_isotropic.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Initial guess of a quasi-isotropic NS from a TOV solution.
  * @date 2026-12-08
  *

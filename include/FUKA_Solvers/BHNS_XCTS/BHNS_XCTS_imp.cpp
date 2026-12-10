@@ -1,6 +1,6 @@
 /**
  * @file BHNS_XCTS_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BHNS_XCTS construction, config updates and the definitions and
  * equations every stage shares.
  * @date 2026-12-08

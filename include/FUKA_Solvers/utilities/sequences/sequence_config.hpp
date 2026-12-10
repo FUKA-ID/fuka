@@ -1,6 +1,6 @@
 /**
  * @file sequence_config.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Full solver configs generated from a minimal sequence config, with
  * the output directory prepared (solver side; the readers only need
  * sequence_utilities.hpp, which does not use MPI).

@@ -1,6 +1,6 @@
 /**
  * @file spherical_layout.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Layout of an isolated compact-object space (nucleus, adapted shells,
  * shells, compactified domain): one set of orders and the domain radii, its
  * solution-driven refinement and the transfer of fields between layouts.

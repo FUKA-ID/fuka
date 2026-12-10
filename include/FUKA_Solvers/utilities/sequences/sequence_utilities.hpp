@@ -1,6 +1,6 @@
 /**
  * @file sequence_utilities.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Sequence parsing from config trees, printing and file-name parts.
  * @date 2026-12-08
  *

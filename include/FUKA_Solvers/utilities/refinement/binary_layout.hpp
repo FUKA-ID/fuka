@@ -1,6 +1,6 @@
 /**
  * @file binary_layout.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Layout of a binary space (two objects, five bispheric domains, outer
  * shells and the compactified domain): per-domain orders and the radii of the
  * concentric domains, the map of an old layout onto a refined one and the

@@ -1,6 +1,6 @@
 /**
  * @file exporter.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Base of the solution exporters (interpolation onto arbitrary points).
  * @date 2026-12-08
  *

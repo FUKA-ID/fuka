@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_NOROT.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS NOROT_BC stage: static star.
  * @date 2026-12-08
  *

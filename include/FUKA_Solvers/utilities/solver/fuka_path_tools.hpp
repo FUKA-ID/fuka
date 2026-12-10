@@ -1,6 +1,6 @@
 /**
  * @file fuka_path_tools.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Paths of the FUKA solvers (central COs directory).
  * @date 2026-12-08
  *

@@ -1,6 +1,6 @@
 /**
  * @file BBH_XCTS_diagnostics.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BBH_XCTS diagnostics: ADM quantities at infinity and the holes'
  * horizon quantities.
  * @date 2026-12-08

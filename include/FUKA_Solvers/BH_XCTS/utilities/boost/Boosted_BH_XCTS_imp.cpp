@@ -1,6 +1,6 @@
 /**
  * @file Boosted_BH_XCTS_imp.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Boosted_BH_XCTS: BIN_BOOST system.
  * @date 2026-12-08
  *

@@ -1,6 +1,6 @@
 /**
  * @file spectral_refinement.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Solution-driven refinement of spectral orders: coefficient spectra
  * of solution fields, truncation (tail) estimates and the choice of orders
  * per group of domains sharing their orders.

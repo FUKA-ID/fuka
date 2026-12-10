@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_hydro_rescaling.cpp
- * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @author Samuel Tootle, L. Jens Papenfort
  * @brief BNS_XCTS hydro-rescaling system (PRE, TOTAL_BC, HEADON, ECC_RED).
  * @date 2026-12-08
  *

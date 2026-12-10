@@ -1,6 +1,6 @@
 /**
  * @file binary_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Pieces of the binary initial guess and regrid shared by the binary
  * solvers: companion parameters and domain radii, the uniform and initial
  * binary spaces, isolated companions read from file, and their

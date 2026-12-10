@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_setup.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief New BNS setup: binary parameters and the initial guess superposed
  * from two isolated (boosted) NS_XCTS stars.
  * @date 2026-12-08

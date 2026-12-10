@@ -1,6 +1,6 @@
 /**
  * @file solve.cpp
- * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @author Samuel Tootle, L. Jens Papenfort
  * @brief BNS_XCTS solver code for head-on collisions of two neutron stars from
  * rest: writes an example config or solves the binary or sequence of a config.
  * @date 2026-12-08

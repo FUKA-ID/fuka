@@ -1,6 +1,6 @@
 /**
  * @file bhns_layout.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Black hole - neutron star layouts: the layout of a Space_bhns, its
  * uniform space, the initial layout from the isolated companions and the
  * domains a BHNS refinement measures and may split. The star is object 1, the

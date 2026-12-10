@@ -1,6 +1,6 @@
 /**
  * @file FUKA_XCTS_Solver_base.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Common state and solve loop of the FUKA XCTS solvers, and the
  * interface of their solution-driven refinement.
  * @date 2026-12-08

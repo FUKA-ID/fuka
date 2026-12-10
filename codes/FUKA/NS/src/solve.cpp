@@ -1,6 +1,6 @@
 /**
  * @file solve.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS solver code for isolated neutron stars: writes an example
  * config or solves the star or sequence of a config.
  * @date 2026-12-08

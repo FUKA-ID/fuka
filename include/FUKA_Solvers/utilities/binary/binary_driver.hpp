@@ -1,6 +1,6 @@
 /**
  * @file binary_driver.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Stage selection and sequence loop shared by the binary drivers.
  * @date 2026-12-08
  *

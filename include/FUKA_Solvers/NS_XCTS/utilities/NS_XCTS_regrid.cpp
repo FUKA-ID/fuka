@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_regrid.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS regrid to the next resolution.
  * @date 2026-12-08
  *

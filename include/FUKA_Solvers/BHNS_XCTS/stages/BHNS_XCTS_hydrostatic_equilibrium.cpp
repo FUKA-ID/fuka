@@ -1,6 +1,6 @@
 /**
  * @file BHNS_XCTS_hydrostatic_equilibrium.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BHNS_XCTS hydrostatic-equilibrium system (TOTAL_BC).
  * @date 2026-12-08
  *

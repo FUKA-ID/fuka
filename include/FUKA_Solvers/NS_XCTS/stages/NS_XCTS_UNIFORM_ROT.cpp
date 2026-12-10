@@ -1,6 +1,6 @@
 /**
  * @file NS_XCTS_UNIFORM_ROT.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief NS_XCTS UNIFORM_ROT stage: uniformly rotating star.
  * @date 2026-12-08
  *

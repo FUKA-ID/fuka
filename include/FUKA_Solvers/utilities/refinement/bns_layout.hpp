@@ -1,6 +1,6 @@
 /**
  * @file bns_layout.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Binary neutron star layouts: the layout of a Space_bin_ns, its
  * uniform space, the initial layout from the isolated stars and the domains a
  * BNS refinement measures and may split.

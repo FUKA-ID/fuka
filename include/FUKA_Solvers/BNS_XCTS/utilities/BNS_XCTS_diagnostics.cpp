@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_diagnostics.cpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief BNS_XCTS diagnostics: ADM quantities at infinity and the stars'
  * quantities.
  * @date 2026-12-08

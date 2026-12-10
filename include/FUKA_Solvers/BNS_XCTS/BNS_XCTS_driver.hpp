@@ -1,6 +1,6 @@
 /**
  * @file BNS_XCTS_driver.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Drivers of the BNS solver: a single binary through its stages and
  * resolution steps, and sequences.
  * @date 2026-12-08

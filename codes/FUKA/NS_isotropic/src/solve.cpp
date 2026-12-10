@@ -1,6 +1,6 @@
 /**
  * @file solve.cpp
- * @author Samuel Tootle (sdtootle@gmail.com), L. Jens Papenfort
+ * @author Samuel Tootle, L. Jens Papenfort
  * @brief NS_isotropic solver code for rotating neutron stars in quasi-isotropic
  * coordinates (2D): writes an example config or solves the star or sequence
  * of a config.

@@ -1,6 +1,6 @@
 /**
  * @file BH_XCTS.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Isolated black hole in the XCTS formulation (conformally flat,
  * maximal slicing), excised with apparent-horizon boundary conditions.
  *

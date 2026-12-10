@@ -1,6 +1,6 @@
 /**
  * @file scalar_calculations.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Field helpers of the FUKA solvers: radial derivatives of the
  * conformal factor for domain bounds, extension of fields across excision and
  * stellar surfaces, adapted mappings of a new space and zeroing of domains.

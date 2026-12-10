@@ -1,6 +1,6 @@
 /**
  * @file setup_interpolator_from_TOV.hpp
- * @author Samuel Tootle (sdtootle@gmail.com)
+ * @author Samuel Tootle
  * @brief Radial interpolator of a TOV solution.
  * @date 2026-12-08
  *
