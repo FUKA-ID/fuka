@@ -107,6 +107,9 @@ struct Refinement_config {
     int sample_points = default_sample_points;  ///< bulk points per domain
     /// relative constraint above which a domain asks for refinement
     double constraint_tol = default_constraint_tol;
+    /// retry a pass that does not fit in memory with fewer steps instead of
+    /// ending the refinement there
+    bool memory_retry = false;
 };
 
 /**
@@ -118,8 +121,8 @@ struct Refinement_config {
  * @param bconfig config with the sequence settings MAX_RES, MAX_ANGULAR_RES,
  * MAX_SHELL_RES, REFINE_MIN_SPLIT_RATIO, REFINE_TOL, REFINE_ACCEPT,
  * REFINE_STALL, REFINE_STALL_LOW, REFINE_STRICT_FROM, REFINE_Q_GIBBS,
- * REFINE_PASSES, REFINE_MIN_GAIN, REFINE_SAMPLES, REFINE_SLOW_DECAY and
- * REFINE_CONSTRAINT_TOL
+ * REFINE_PASSES, REFINE_MIN_GAIN, REFINE_SAMPLES, REFINE_SLOW_DECAY,
+ * REFINE_CONSTRAINT_TOL and REFINE_MEMORY_RETRY
  * @return the settings
  */
 template <class config_t>
@@ -146,6 +149,7 @@ Refinement_config read_refinement_config(config_t& bconfig) {
     read(SEQ_SETTINGS::REFINE_MIN_GAIN, c.settings.min_gain);
     read(SEQ_SETTINGS::REFINE_SAMPLES, c.sample_points);
     read(SEQ_SETTINGS::REFINE_SLOW_DECAY, c.settings.slow_decay_ratio);
+    read(SEQ_SETTINGS::REFINE_MEMORY_RETRY, c.memory_retry);
     read(SEQ_SETTINGS::REFINE_CONSTRAINT_TOL, c.constraint_tol);
     c.settings.angular_q_gibbs = c.q_gibbs;
     c.settings.angular_gibbs_cap = c.strict_from;
@@ -1005,12 +1009,14 @@ std::string freeze_costliest_step(Stopping_state& st,
  * judge_refinement on the same sample points and the value and stall rules
  * (detail::apply_stall_rules); otherwise, or if solving fails or does not fit
  * in memory, the snapshot is restored and the pass's groups are frozen. A
- * pass that does not fit in memory is first retried once without its
- * costliest step (only that group is frozen); with a MUMPS analysis of an
- * earlier refined system, steps whose predicted memory does not fit are
- * dropped, costliest first, before the solve. Refinement ends when no group
- * that is not frozen asks for refinement, after cfg.max_passes passes, or
- * when writing a refined layout fails. Each pass is appended to
+ * pass that does not fit in memory (predicted from the MUMPS analysis of an
+ * earlier refined system, or refused by MUMPS) ends the refinement with the
+ * last accepted solution; with cfg.memory_retry, the predicted steps that do
+ * not fit are dropped instead, costliest first, before the solve, and a
+ * refused pass is retried once without its costliest step (only that group is
+ * frozen). Refinement ends when no group that is not frozen asks for
+ * refinement, after cfg.max_passes passes, when a pass does not fit in memory
+ * (unless cfg.memory_retry), or when writing a refined layout fails. Each pass is appended to
  * refinement_log.txt in outputdir.
  *
  * Files: `<base>` is the name of the starting solution (the converged name
@@ -1126,6 +1132,7 @@ int refine_solution(solver_t& s,
     int memory_count = 0;
     double memory_need_mb = 0., memory_usable_mb = 0., memory_cost = 0.;
     bool retried = false;  // this pass was retried without its costliest step
+    bool memory_stop = false;  // a pass is predicted not to fit
     for (int pass = 1; pass <= cfg.max_passes; ++pass) {
         layout_t const old_layout = s.layout_of_space();
         layout_t layout = old_layout;
@@ -1186,6 +1193,10 @@ int refine_solution(solver_t& s,
                                          memory_cost;
                 if (predicted <= memory_usable_mb)
                     break;
+                if (!cfg.memory_retry) {
+                    memory_stop = true;
+                    break;
+                }
                 std::string const name =
                     detail::freeze_costliest_step(state, rec, old_layout, plan);
                 if (name.empty())
@@ -1239,6 +1250,12 @@ int refine_solution(solver_t& s,
             print_layout("  from", old_layout, log);
             print_layout("  to  ", layout, log);
         }
+        if (detail::from_root(memory_stop)) {
+            report("refinement: pass " + std::to_string(pass) +
+                   " is predicted not to fit in memory, refinement stopped "
+                   "(refine_memory_retry 0)");
+            break;
+        }
         bool const changed = detail::from_root(layout != old_layout);
         detail::broadcast_layout(layout);
         if (!changed) {
@@ -1288,6 +1305,14 @@ int refine_solution(solver_t& s,
         }
         // does not fit: retried once without the step of the group with the
         // largest dense blocks (only that group is frozen)
+        if (!solve.fits && !cfg.memory_retry) {
+            report("refinement pass " + std::to_string(pass) +
+                   ": does not fit in memory, refinement stopped "
+                   "(refine_memory_retry 0)");
+            s.get_syst().reset(nullptr);
+            previous.restore(s);
+            break;
+        }
         if (!solve.fits && !retried) {
             std::string name;
             if (rank == 0)

@@ -258,6 +258,8 @@ const std::map<std::string, SEQ_SETTINGS> MSEQ_SETTINGS = {
     {"refine_slow_decay", REFINE_SLOW_DECAY},  ///< Slow-decay threshold
     {"refine_constraint_tol",
      REFINE_CONSTRAINT_TOL},  ///< Relative constraint that asks for refinement
+    {"refine_memory_retry",
+     REFINE_MEMORY_RETRY},  ///< Retry a pass that does not fit in memory
     {"max_angular_resolution",
      MAX_ANGULAR_RES},  ///< Largest angular order of the refinement
     {"max_shell_resolution",

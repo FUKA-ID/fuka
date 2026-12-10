@@ -137,7 +137,8 @@ part of this release.)
 * **Adaptive refinement** (`refine on` in `sequence_controls`; BH, NS, NS_DIFFROT, BBH, BNS, BNS_headon, BHNS). The
   converged solution of the last stage is refined from its own spectral tails and sampled Hamiltonian and momentum
   constraints, domain by domain (higher orders, split shells, added outer shells). Each pass is solved again and kept
-  only if the constraints improve; it stops when nothing improves. Binary runs refine their isolated companions first,
+  only if the constraints improve; it stops when nothing improves, or at a pass that does not fit in memory (the last
+  accepted solution is written; `refine_memory_retry 1` retries such a pass with fewer steps instead). Binary runs refine their isolated companions first,
   start from their refined grids and print a memory estimate before the first binary solve. The sampled constraints
   leave out points inside an excision surface (each solver names its excised domains, `excised_domains()`), since a
   horizon can move outwards between passes. Settings in

@@ -189,6 +189,7 @@ enum SEQ_SETTINGS {
     REFINE_Q_GIBBS,  ///< algebraic spectral exponent below which a domain is Gibbs-limited
     REFINE_SLOW_DECAY,  ///< decay ratio below which a spectrum is slow
     REFINE_CONSTRAINT_TOL,  ///< relative sampled constraint above which a domain is refined
+    REFINE_MEMORY_RETRY,  ///< 1: retry a refinement pass that does not fit in memory with fewer steps (default: end the refinement)
     MAX_ANGULAR_RES,  ///< largest angular order (N_theta) of the solution-driven refinement
     MAX_SHELL_RES,  ///< largest radial order of a splittable shell; above it the refinement splits the shell
     REFINE_MIN_SPLIT_RATIO,  ///< smallest outer / inner radius ratio of a half of a split shell

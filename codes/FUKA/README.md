@@ -219,13 +219,15 @@ then judged by its own gain, the drop of its worst sampled constraint:
 - In a reverted pass the growth is blamed on the group refined in the region that grew; unblamed groups that gained
   enough are retried.
 - A pass whose refined solve fails freezes the groups it changed.
-- A pass that would not fit in memory is retried once without the step that adds the most cost (that group is
-  frozen); if it still does not fit, all its groups are frozen. Once a refined system has been solved, the memory
-  of the next pass is predicted from its MUMPS analysis, and steps that would not fit are dropped, costliest first,
-  before the solve.
+- A pass that does not fit in memory ends the refinement, and the last accepted solution is written. Once a refined
+  system has been solved, the memory of the next pass is predicted from its MUMPS analysis, so most such passes stop
+  before the solve; a pass that MUMPS refuses stops after it. With `refine_memory_retry 1` the refinement continues
+  instead: steps predicted not to fit are dropped, costliest first (their groups frozen), and a refused pass is
+  retried once without the step that adds the most cost (that group is frozen); if it still does not fit, all its
+  groups are frozen.
 
-Refinement stops when no group that is not frozen asks for more, after `refine_max_passes` passes, or when writing a
-refined layout fails.
+Refinement stops when no group that is not frozen asks for more, after `refine_max_passes` passes, when a pass does
+not fit in memory (unless `refine_memory_retry 1`), or when writing a refined layout fails.
 
 Turn it on in the config file:
 
@@ -272,6 +274,7 @@ The settings go in `sequence_settings`. A setting that is not given, or is not p
 | `refine_min_split_ratio` | 1.25 | smallest outer / inner radius ratio of each half of a split shell; a thinner shell is raised instead |
 | `refine_tolerance` | 1e-7 | relative spectral tail above which a domain is refined |
 | `refine_constraint_tol` | 1e-7 | relative sampled constraint above which a domain is refined even if its tails are resolved |
+| `refine_memory_retry` | 0 | 0: a pass that does not fit in memory (predicted, or refused by MUMPS) ends the refinement and the last accepted solution is written; 1: the pass is retried with fewer steps |
 | `refine_max_passes` | 6 | largest number of refinement passes |
 | `refine_min_gain` | 4 | an order beyond the next step of the resolution ladder is taken only if it lowers the estimated tail by at least this factor |
 | `refine_slow_decay` | 0.7 | decay ratio below which a spectrum is slow: its domains take single ladder steps |

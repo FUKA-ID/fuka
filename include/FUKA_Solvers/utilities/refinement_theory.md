@@ -423,16 +423,19 @@ if that changed, else on all refined groups. Groups not blamed that gained enoug
 ## 8. Memory
 
 The MUMPS factorization of a refined system can exceed the memory of the job (newton_solvers_theory.md). The
-refinement guards against this in three ways.
+refinement guards against this in three ways. By default (`refine_memory_retry 0`) a pass that does not fit, predicted
+(1) or refused (2), ends the refinement with the last accepted solution; with `refine_memory_retry 1` the refinement
+continues with fewer steps as described below.
 
 1. **Prediction.** Once a refined system has been solved, its MUMPS analysis gives the need `M` (MB, fullest node) at
-   dense-block cost `C` (layout §1.5). A planned layout of cost `C'` is predicted to need `M C' / C`. While that
-   exceeds the usable memory, the step that adds the most cost is dropped and its group frozen
-   (`freeze_costliest_step`), and the layout is re-planned.
+   dense-block cost `C` (layout §1.5). A planned layout of cost `C'` is predicted to need `M C' / C`. If that exceeds
+   the usable memory, the refinement stops before the solve; with `refine_memory_retry 1`, the step that adds the most
+   cost is dropped and its group frozen (`freeze_costliest_step`), and the layout is re-planned until it fits.
 
-   Recorded: in case `M1`, three steps were dropped (145.7 GB predicted, 104 GB usable).
-2. **Retry.** If MUMPS still refuses the pass, it is retried once without the costliest step (that group is frozen).
-   If the retry is refused too, all its groups are frozen.
+   Recorded (with retries): in case `M1`, three steps were dropped (145.7 GB predicted, 104 GB usable).
+2. **Refusal.** If MUMPS refuses the pass, the previous solution is restored and the refinement stops; with
+   `refine_memory_retry 1` the pass is retried once without the costliest step (that group is frozen), and if the
+   retry is refused too, all its groups are frozen.
 3. **Binary estimate** (`print_binary_memory_estimate`). Before the first binary solve, the code prints the expected
    MUMPS need on the fullest node of the initial binary layout and of a fully refined one, calibrated on the
    companions' own refined solves in the same job (`Memory_calibration`: MB per unit cost):
@@ -483,6 +486,7 @@ Every rank must take the same decision, or the collective solves deadlock:
 | `refine_min_split_ratio` | `sequence_settings` | 1.25 | `default_min_split_ratio` |
 | `refine_tolerance` | `sequence_settings` | 1e-7 | `default_tolerance` |
 | `refine_constraint_tol` | `sequence_settings` | 1e-7 | `default_constraint_tol` |
+| `refine_memory_retry` | `sequence_settings` | 0 | `Refinement_config::memory_retry` |
 | `refine_max_passes` | `sequence_settings` | 6 | `default_max_passes` |
 | `refine_min_gain` | `sequence_settings` | 4 | `default_min_gain` |
 | `refine_slow_decay` | `sequence_settings` | 0.7 | `default_slow_decay_ratio` |
