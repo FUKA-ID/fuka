@@ -180,6 +180,10 @@ part of this release.)
   isolated_solution,solution_snapshot}.hpp` and `FUKA_Solvers/utilities/sequences/sequence_config.hpp`. New EOS function
   `EOS<...>::rho_max()` (largest density of the EOS, `FUKA_EOS_Wrapper.hh`).
 * Unit tests of the solver utilities and the refinement layouts in `codes/tests/fuka_solvers`.
+* **Faster point evaluation** (`Base_spectral::summation`, used by `Scalar::val_point`, the exporters, the Python
+  readers and solution import): no index bookkeeping or coefficient copies, and the 1d basis values at a point are
+  cached per thread. Same operations in the same order, so the results are bit-identical; the exporters run 6-8
+  times faster. Contributed by Erik Schnetter (issue #17).
 
 ### Behaviour changes
 * **Errors.** Every code's `main` runs through `run_fuka_main`.
