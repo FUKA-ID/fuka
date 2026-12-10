@@ -90,6 +90,11 @@ Here we list the relevant compact object parameters
 
 For an isolated NS, `mb_fixed <value>` in the `ns` section fixes the baryonic mass instead of `madm` (see the NS
 README).
+In general a `<key>_fixed <value>` entry of a compact object chooses the parameter that fixes its mass (`mch`, `mirr`;
+`hc`, `nc`, `madm`, `mb`) or spin (`omega`, `chi`, `jadm`); only one of each is allowed, and the defaults are `mch` or
+`madm`, and `chi`. `bco_sequence.hpp` (`FUKA_Solvers/utilities/sequences`) reads them for an isolated object or a binary
+companion. In 3.0.0 only the isolated NS solvers act on them (through `ns_sequence`); the BH and binary solvers ignore
+them.
 
 ## Stages
 

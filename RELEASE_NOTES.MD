@@ -38,8 +38,11 @@ part of this release.)
    `<SOLVER>_XCTS_sequence` of `BH_XCTS`, `NS_XCTS`, `BBH_XCTS`, `BNS_XCTS` and `BHNS_XCTS`.
 5. **Moved headers** (all under `include/`, old -> new):
    * `Solvers/sequences/*` -> `FUKA_Solvers/utilities/sequences/*`; `generate_sequence_config` and
-     `binary_generate_sequence_config` are in `sequence_config.hpp`; `Solvers/sequences/bco_sequence.hpp`
-     (`bco_sequence`, `find_fixing_values_binary`) is deleted (use `ns_sequence` / `Parameter_sequence`)
+     `binary_generate_sequence_config` are in `sequence_config.hpp`. `bco_sequence` (`bco_sequence.hpp`,
+     with `find_fixing_values` and `find_fixing_values_binary`) is the common sequence type of compact objects,
+     isolated or in a binary; its errors are now `Collective_error`. The solvers do not use it yet: the isolated NS
+     solvers still use `ns_sequence`, which it is meant to replace, and the BNS solver no longer uses it for its file
+     names
    * `Solvers/fuka_syst/*` -> `FUKA_Solvers/utilities/fuka_syst/*`
    * `Solvers/ns_isotropic/*` -> `FUKA_Solvers/NS_isotropic/*`
    * `Solvers/solvers.hpp` -> `FUKA_Solvers/NS_isotropic/ns_isotropic_solver_base.hpp` (`Solver<config_t, space_t>`

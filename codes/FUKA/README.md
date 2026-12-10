@@ -69,7 +69,7 @@ The solvers are structured as follows:
 2. The related `solve.cpp` in most cases is simply a frontend with minimal functionality.  
 Most of the business is stored in `$HOME_KADATH/include/FUKA_Solvers`: one directory per solver (`BH_XCTS`, `NS_XCTS`,
 `NS_isotropic`, `BBH_XCTS`, `BNS_XCTS`, `BHNS_XCTS`) and the code they share in `utilities/` (among them the parameter
-sequences in `utilities/sequences` and the system-of-equations tools of the readers in `utilities/fuka_syst`)
+sequences in `utilities/sequences`, with `bco_sequence` for the mass and spin fixing values of a compact object, and the system-of-equations tools of the readers in `utilities/fuka_syst`)
 3. Each solver has its own `reader.cpp` (NS_DIFFROT and BNS_headon link to the NS and BNS readers)
 4. Errors: every code's `main` runs through `run_fuka_main` (`FUKA_Solvers/utilities/solver/fuka_main.hpp`). A
 failure that all ranks detect together (`Collective_error`: a missing or misspelled config file, a missing solution
