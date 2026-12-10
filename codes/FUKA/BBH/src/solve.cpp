@@ -2,7 +2,7 @@
  * @file solve.cpp
  * @author Samuel Tootle (sdtootle@gmail.com)
  * @brief BBH_XCTS solver code for binary black holes: writes an example config
- * (-e / -m) or solves the binary or sequence of a config.
+ * or solves the binary or sequence of a config.
  * @date 2026-12-08
  *
  * @copyright Copyright (c) 2026, GNU General Public Licensev3
