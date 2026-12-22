@@ -137,6 +137,13 @@ struct Asymptotic_diagnostics {
     double Mk;    ///< Komar mass
 };
 
+/// Angular momenta of a binary system.
+struct Angular_momenta {
+    double Jadm;  ///< ADM angular momentum
+    double S1;    ///< quasi-local spin of the first companion
+    double S2;    ///< quasi-local spin of the second companion
+};
+
 /// Quantities of a black hole on its horizon.
 struct Hole_diagnostics {
     double Mirr;  ///< irreducible mass
@@ -224,6 +231,11 @@ struct FUKA_XCTS_Binary_base
     using solver_base_t::resolution;
     using solver_base_t::space;
     using solver_base_t::syst;
+
+    /// Whether ADOT and ECC_OMEGA hold the orbit of this run's ECC_RED
+    /// solution: USE_PN does not replace them any more, so resolution steps
+    /// and refinement passes solve for the same orbit.
+    bool ecc_red_orbit_kept = false;
 
     /// Solver prefix of the file names (BBH, BNS, BHNS).
     std::string const prefix;
@@ -352,6 +364,119 @@ struct FUKA_XCTS_Binary_base
                 surface_integral("intPz", outer, OUTER_BC),
                 surface_integral("intMadm", outer, OUTER_BC),
                 surface_integral("intMk", outer, OUTER_BC)};
+    }
+
+    /**
+     * @brief Total and spin angular momenta of the loaded solution, whatever
+     * its stage. The coordinate fields must be up to date.
+     * @return ADM angular momentum, quasi-local spins on the horizon of a hole
+     * or just outside a star
+     */
+    [[nodiscard]] Angular_momenta measure_angular_momenta() const {
+        System_of_eqs measured(*space, 0, ndom - 1);
+        fmet->set_system(measured, "f");
+        measured.add_cst("4piG", (*bconfig)(FUKA_Config::BIN_PARAMS::QPIG));
+        binary_syst::add_coordinate_fields(measured, *coord_vectors);
+        measured.add_cst("P", *conformal_factor);
+        measured.add_cst("N", *lapse);
+        measured.add_cst("bet", *shift);
+        binary_syst::add_metric_defs(measured);
+
+        auto const integral =
+            [&](char const* def, int const dom, int const bc) {
+                Val_domain integrand(measured.give_val_def(def)()(dom));
+                return space->get_domain(dom)->integ(integrand, bc);
+            };
+        auto const spin_boundary = [](refinement::Companion_domains const& c) {
+            return c.hole ? INNER_BC : OUTER_BC;
+        };
+        auto const [c1, c2] = refinement::companions(*space);
+        // arXiv:2103.09911 eq. (28)
+        measured.add_def(c1.surface + 1,
+                         "intS1 = A_ij * mm^i * sm^j / 2. / 4piG");
+        measured.add_def(c2.surface + 1,
+                         "intS2 = A_ij * mp^i * sp^j / 2. / 4piG");
+        // independent of the origin of the rotation field mg: the ADM linear
+        // momentum of a solution vanishes. arXiv:2103.09911 eq. (25)
+        measured.add_def(ndom - 1,
+                         "intJ = multr(A_ij * mg^i * einf^j) / 2. / 4piG");
+        return {integral("intJ", ndom - 1, OUTER_BC),
+                integral("intS1", c1.surface + 1, spin_boundary(c1)),
+                integral("intS2", c2.surface + 1, spin_boundary(c2))};
+    }
+
+    /**
+     * @brief PN estimate of ECC_OMEGA and ADOT: the 3.5PN orbit at the
+     * separation that reproduces the ADM angular momentum of the loaded
+     * solution (bco_utils::pn_matched_separation), with its quasi-local spins.
+     * For the initial guess, or without such a separation, the orbit at the
+     * coordinate distance.
+     * @param M1 mass of the first companion
+     * @param M2 mass of the second companion
+     */
+    void estimate_ecc_red_orbit(double const M1, double const M2) {
+        auto& cfg = *bconfig;
+        double const distance = cfg(FUKA_Config::BIN_PARAMS::DIST);
+        auto pn = configured_pn_binary(cfg, M1, M2);
+        std::optional<double> matched;
+        bool const is_guess = fs::path(cfg.config_filename()).stem() ==
+                              binary_guess_name;
+        if (!is_guess) {
+            auto const [J, S1, S2] = measure_angular_momenta();
+            pn.chi1 = S1 / (M1 * M1);
+            pn.chi2 = S2 / (M2 * M2);
+            matched = bco_utils::pn_matched_separation(
+                pn,
+                J,
+                cfg.set(FUKA_Config::BIN_PARAMS::GOMEGA),
+                distance);
+        }
+        double const separation = matched.value_or(distance);
+        auto const orbit = bco_utils::pn_orbit(pn, separation);
+        cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = orbit.omega;
+        // the radial velocity is adot times the coordinate position:
+        // pn_orbit_theory.md eq. (4)
+        cfg.set(FUKA_Config::BIN_PARAMS::ADOT) = orbit.drdt / distance;
+
+        if (rank != 0)
+            return;
+        std::ios_base::fmtflags const flags(std::cout.flags());
+        std::cout << "### Using PN estimate for adot and omega! ###\n"
+                  << FORMAT << "PN separation: " << separation
+                  << (matched ? " (matched to the ADM angular momentum)"
+                              : " (coordinate distance: none matched)")
+                  << '\n'
+                  << FORMAT << "Distance: " << distance << '\n'
+                  << FORMAT << "Spins: " << pn.chi1 << ", " << pn.chi2 << '\n'
+                  << FORMAT << "PN omega: " << orbit.omega << '\n'
+                  << FORMAT << "PN adot: " << orbit.drdt / distance
+                  << std::endl;
+        if (orbit.drdt >= 0.)
+            std::cout << "Warning: no PN inspiral at this separation (inside "
+                         "the innermost stable orbit); set ecc_omega and adot"
+                      << std::endl;
+        std::cout.flags(flags);
+    }
+
+    /**
+     * @brief Orbital frequency and radial velocity of the eccentricity
+     * reduction: the configured ECC_OMEGA and ADOT if both are given and
+     * USE_PN is off, otherwise the PN estimate of both
+     * (estimate_ecc_red_orbit). GOMEGA is set to ECC_OMEGA. Call it after the
+     * coordinate fields are updated and before the stage's system is created.
+     * @param M1 mass of the first companion
+     * @param M2 mass of the second companion
+     */
+    void set_ecc_red_orbit(double const M1, double const M2) {
+        auto& cfg = *bconfig;
+        bool const given =
+            !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ADOT)) &&
+            !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA));
+        bool const use_pn = cfg.control(FUKA_Config::CONTROLS::USE_PN);
+        if (!given || (use_pn && !ecc_red_orbit_kept))
+            estimate_ecc_red_orbit(M1, M2);
+        cfg.set(FUKA_Config::BIN_PARAMS::GOMEGA) =
+            cfg(FUKA_Config::BIN_PARAMS::ECC_OMEGA);
     }
 
     /**
@@ -635,6 +760,9 @@ struct FUKA_XCTS_Binary_base
      * stepping stage are solved at the initial resolution only, the stages
      * after it at the final one. Collective.
      *
+     * ECC_RED takes ADOT and ECC_OMEGA as configured at the start, also after
+     * a reused solution of an earlier stage.
+     *
      * @tparam solve_stage_f bool f(STAGES): solve one stage (its file
      * names and variants), return false if a converged solution was reused
      * @param order the solver's stages in solve order
@@ -661,10 +789,20 @@ struct FUKA_XCTS_Binary_base
         auto const last =
             std::find_if(order.rbegin(), order.rend(), is_enabled);
 
+        double const given_adot = bconfig->set(FUKA_Config::BIN_PARAMS::ADOT);
+        double const given_omega =
+            bconfig->set(FUKA_Config::BIN_PARAMS::ECC_OMEGA);
+
         for (FUKA_Config::STAGES const s : order) {
             if (!is_enabled(s))
                 continue;
+            if (s == FUKA_Config::STAGES::ECC_RED) {
+                // a reused solution of an earlier stage brought its own
+                bconfig->set(FUKA_Config::BIN_PARAMS::ADOT) = given_adot;
+                bconfig->set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = given_omega;
+            }
             bool const solved = solve_stage(s);
+            ecc_red_orbit_kept = s == FUKA_Config::STAGES::ECC_RED;
             if (own_stage ? is_stepping(s) : s == *last)
                 this->step_resolution_or_fit(
                     own_stage && stepping.fit_same_resolution && solved);

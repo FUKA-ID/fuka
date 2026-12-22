@@ -74,7 +74,7 @@ Here we list the relevant compact object parameters
 ## Controls
 
 ```
-  {"use_pn", USE_PN},                 ///< Use 3.5PN eccentricity parameters - replaces ADOT and ECC_OMEGA
+  {"use_pn", USE_PN},                 ///< Use 3.5PN eccentricity parameters - replaces ADOT and ECC_OMEGA once per run
   {"sequences", SEQUENCES},           ///< Generate ID from scratch (new setup)
   {"checkpoint", CHECKPOINT},         ///< Save checkpoints during each Newton iteration
   {"corot_binary", COROT_BIN},        ///< Purely corotating binary

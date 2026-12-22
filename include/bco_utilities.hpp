@@ -56,20 +56,6 @@ static constexpr double shell_factor = std::log(1.855) /
 const double gold_ratio = (1 + std::sqrt(5.)) / 2.;
 
 /**
- * bco_utils::KadathPNOrbitalParams \n
- * 3.5 PN orbital parameters for irrotational compact object
- * This is a very rough, but useful guess for any CO
- *
- * @param[in,out] bconfig:  binary Configurator file
- * @param[in]  Madm1: ADM mass (FIXED_MADM or MCH)
- * @param[in]  Madm2: ADM mass (FIXED_MADM or MCH)
- */
-void KadathPNOrbitalParams(
-    FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,
-    double Madm1,
-    double Madm2);
-
-/**
  * bco_utils::save_to_file\n
  * Standard print config, space, and fields to their respective files
  * Config is saved to base_fname.info, space and fields in base_fname.dat

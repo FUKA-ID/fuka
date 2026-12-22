@@ -459,6 +459,7 @@ The output file from this stage, `BNS_TOTAL_BC.`, can be discarded when no longe
 
 ## Eccentricity Reduction
 
-Using either 3.5PN estimates or, in the case of iterative eccentricity reduction, `ecc_omega` and `adot` from the config file,
+Using either 3.5PN estimates (with spin-orbit and spin-spin terms, matched to the ADM angular momentum of the previous
+stage, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) or, in the case of iterative eccentricity reduction, `ecc_omega` and `adot` from the config file,
 a final stage of matter rescaling is performed based on the changes introduced by `ecc_omega` and `adot`.  This is the recommended
 solution to use for evolutions and it is stored with a filename title of `BNS_ECC_RED.*<info/dat>`

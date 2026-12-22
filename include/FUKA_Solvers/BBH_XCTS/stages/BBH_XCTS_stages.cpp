@@ -41,15 +41,13 @@ inline void BBH_XCTS::setup_syst() {
         if (corot)
             std::cout << "and co-rotation conditions" << '\n';
     }
-    if (ecc_red)
-        binary_syst::set_ecc_red_orbit(cfg,
-                                       rank,
-                                       cfg(FUKA_Config::BCO_PARAMS::MCH,
-                                           FUKA_Config::NODES::BCO1),
-                                       cfg(FUKA_Config::BCO_PARAMS::MCH,
-                                           FUKA_Config::NODES::BCO2));
 
     Kadath::update_fields(*cfields, *coord_vectors, {}, xo, xc1, xc2);
+    if (ecc_red)
+        set_ecc_red_orbit(cfg(FUKA_Config::BCO_PARAMS::MCH,
+                              FUKA_Config::NODES::BCO1),
+                          cfg(FUKA_Config::BCO_PARAMS::MCH,
+                              FUKA_Config::NODES::BCO2));
     syst = std::make_unique<System_of_eqs>(*space, 0, ndom - 1);
     if (fixed_omega)
         syst->add_cst("ome", cfg(FUKA_Config::BIN_PARAMS::GOMEGA));

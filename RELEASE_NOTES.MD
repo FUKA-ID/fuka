@@ -1,5 +1,14 @@
 # Frankfurt University/Kadath Initial Data (FUKA) - Release Notes
 
+## Unreleased
+
+### Behaviour changes
+* Binaries: the PN estimates of `ecc_omega` and `adot` are 3.5PN with spin-orbit and spin-spin terms (before: 3PN and 1PN
+  without spins), evaluated at the separation that reproduces the ADM angular momentum of the preceding stage instead of
+  the coordinate distance. When they are used is unchanged; a given `ecc_omega` and `adot` now also survive the reuse of a
+  converged solution of an earlier stage. `global_omega` of a new setup starts from the same formula at `distance`. See
+  `include/FUKA_Solvers/utilities/pn_orbit_theory.md`.
+
 ## v3.0.0
 
 ### Summary

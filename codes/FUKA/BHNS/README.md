@@ -448,7 +448,8 @@ carries the resolution increase (the rule all binary solvers share).
 
 ## Eccentricity Reduction
 
-Using either 3.5PN estimates or, in the case of iterative eccentricity reduction,
+Using either 3.5PN estimates (with spin-orbit and spin-spin terms, matched to the ADM angular momentum of the previous
+stage, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) or, in the case of iterative eccentricity reduction,
 `ecc_omega` and `adot` from the config file,
 a final stage of matter rescaling is performed based on the changes introduced by
 `ecc_omega` and `adot`.  This is the recommended
