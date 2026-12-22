@@ -123,6 +123,8 @@ void test_matched_separation(PN_binary const& binary) {
                                  o.omega,
                                  distance),
           "no separation without an angular momentum");
+    check(!pn_matched_separation(binary, spins, 0., distance),
+          "no separation for a head-on binary");
 }
 }  // namespace
 

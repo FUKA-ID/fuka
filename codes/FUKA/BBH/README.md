@@ -396,8 +396,9 @@ binary has been created, two new parameters appear called `ecc_omega` and `adot`
 - In the event the control `use_pn` is set to `on`, the values for `ecc_omega` and `adot` will **ALWAYS** be overwritten,
   once per run
 - The estimates are saved in the config file: a run started from an `ECC_RED` solution keeps them unless `use_pn` is `on`
-- An existing `ECC_RED` solution in the output directory is reused only if it has the given `ecc_omega` and `adot`; with
-  `use_pn on` it is always solved again
+- An existing `ECC_RED` solution in the output directory is reused only if it has the orbit of this run, given or
+  estimated; otherwise it is solved again and replaced. After editing `adot` in the file of an `ECC_RED` solution, also set
+  `resolve on`
 - In the event `ecc_omega` and `adot` are both set and `use_pn` is set to `off`, these parameters will only be used in the
 `ecc_red` stage regardless of whether previous stages are ran that change `global_omega`
   - For an example, say one wanted to generate initial data using configurations and eccentricity reduction parameters from

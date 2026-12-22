@@ -58,11 +58,16 @@ approach each other with `adot d`, and `d - r_J` changes much more slowly than `
 ## 3. When it is used
 
 - `ecc_omega` and `adot` both given and `use_pn off`: they are used as they are. A converged `ECC_RED` solution in the output
-  directory is reused only if it has the same two values; otherwise it is solved again and replaced.
-- One or both missing, or `use_pn on`: both come from section 2. With `use_pn on` the orbit is estimated once per run, before the first
-  `ECC_RED` solve; resolution steps and refinement passes keep it. An existing `ECC_RED` solution is then not reused.
+  directory is reused only if it has the same two values; otherwise it is solved again and replaced. A file whose `ecc_omega` was
+  edited by hand is recognised by its `global_omega` and solved again; an edited `adot` alone is not: set `resolve on` after it.
+- One or both missing, or `use_pn on`: both come from section 2. The orbit is estimated once per run, from the
+  solution `ECC_RED` starts from; resolution steps and refinement passes keep it. A converged `ECC_RED` solution in the output
+  directory is reused only if its orbit agrees with this estimate to a relative 1e-6: far above the noise of repeated solves (Newton
+  tolerance 1e-8), far below the accuracy of the estimate (section 4). A solution with a hand-given orbit is solved again.
 - Nothing to match (`ECC_RED` directly from the superposed initial guess `initbin`, a head-on solution, no `r_J` within the accepted
   range): the PN orbit at `r = d`. The run prints which separation was used.
+- Refinement: the starting solution kept in the refinement subdirectory is the one of the first refinement there. After
+  `ECC_RED` was solved again with another orbit, use another output directory or remove the old files to avoid mixing them.
 - New setup: `global_omega` starts from `Omega_c(d)` with the configured spins (0 where `chi` is unset). It is replaced by the
   quasi-equilibrium frequency.
 

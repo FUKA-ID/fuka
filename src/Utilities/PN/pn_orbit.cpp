@@ -40,8 +40,8 @@ std::optional<double> pn_matched_separation(PN_binary const& binary,
 
     double lower = (1. - default_max_separation_shift) * distance;
     double upper = (1. + default_max_separation_shift) * distance;
-    // also rejects non-finite input
-    if (!(excess(lower) <= 0. && excess(upper) >= 0.))
+    // also rejects non-finite input; without rotation nothing depends on r
+    if (!(omega > 0. && excess(lower) <= 0. && excess(upper) >= 0.))
         return std::nullopt;
 
     constexpr double relative_tolerance = 1e-13;

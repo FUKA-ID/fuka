@@ -59,7 +59,8 @@ struct PN_orbit {
  * @param omega its orbital frequency, close to the quasicircular one
  * @param distance its coordinate separation
  * @return the ADM-TT separation, or nothing if none lies within
- * default_max_separation_shift of the coordinate separation
+ * default_max_separation_shift of the coordinate separation or omega is not
+ * positive
  */
 [[nodiscard]] std::optional<double> pn_matched_separation(
     PN_binary const& binary,

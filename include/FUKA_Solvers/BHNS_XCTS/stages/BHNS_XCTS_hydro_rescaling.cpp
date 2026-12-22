@@ -47,11 +47,6 @@ void BHNS_XCTS<eos_t>::setup_hydro_rescaling_syst() {
         cfg.set(FUKA_Config::BIN_PARAMS::COMY) = 0.;
 
     Kadath::update_fields(*cfields, *coord_vectors, {}, xo, xc1, xc2);
-    if (ecc_red)
-        set_ecc_red_orbit(cfg(FUKA_Config::BCO_PARAMS::MADM,
-                              FUKA_Config::NODES::BCO1),
-                          cfg(FUKA_Config::BCO_PARAMS::MCH,
-                              FUKA_Config::NODES::BCO2));
     syst = std::make_unique<System_of_eqs>(*space, 0, ndom - 1);
     add_rescaled_enthalpy();
     Kadath::FUKA_EOS::set_eos_ope_struct<eos_t>()(*syst, eos_param);

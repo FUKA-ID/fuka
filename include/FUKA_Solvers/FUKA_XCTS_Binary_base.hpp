@@ -233,10 +233,9 @@ struct FUKA_XCTS_Binary_base
     using solver_base_t::space;
     using solver_base_t::syst;
 
-    /// Whether ADOT and ECC_OMEGA hold the orbit of this run's ECC_RED
-    /// solution: USE_PN does not replace them any more, so resolution steps
-    /// and refinement passes solve for the same orbit.
-    bool ecc_red_orbit_kept = false;
+    /// Whether the orbit of ECC_RED is the PN estimate of this run
+    /// (set_ecc_red_orbit) and not the configured one.
+    bool ecc_red_orbit_estimated = false;
 
     /// Solver prefix of the file names (BBH, BNS, BHNS).
     std::string const prefix;
@@ -272,6 +271,19 @@ struct FUKA_XCTS_Binary_base
     [[nodiscard]] static std::array<bool, 2> holes(space_t const& s) {
         auto const c = refinement::companions(s);
         return {c[0].hole, c[1].hole};
+    }
+
+    /// Masses of the companions: Christodoulou mass of a hole, ADM mass at
+    /// infinite separation of a star.
+    [[nodiscard]] std::array<double, 2> companion_masses() const {
+        auto const h = holes(*space);
+        auto const mass = [&](int const c, FUKA_Config::NODES const bco) {
+            return (*bconfig)(h[c] ? FUKA_Config::BCO_PARAMS::MCH
+                                   : FUKA_Config::BCO_PARAMS::MADM,
+                              bco);
+        };
+        return {mass(0, FUKA_Config::NODES::BCO1),
+                mass(1, FUKA_Config::NODES::BCO2)};
     }
 
     /// Read the space from an open solution file.
@@ -341,21 +353,37 @@ struct FUKA_XCTS_Binary_base
         return binary_setup::same_shell_counts(*bconfig, old_config);
     }
 
-    /// A converged ECC_RED solution is reused only with the given orbit; without
-    /// one, any PN orbit does unless USE_PN asks for a new estimate.
+    /**
+     * @brief Whether a converged solution has the orbit this run asks for: an
+     * ECC_RED solution must have the config's ECC_OMEGA and ADOT
+     * (set_ecc_red_orbit) and be solved with the ECC_OMEGA its file states,
+     * which an edited file is not.
+     * @param old_config config of the converged solution
+     * @return true if it may be reused; always for the other stages
+     */
     bool is_requested_solution(base_config_t& old_config) override {
+        using FUKA_Config::BIN_PARAMS;
         if (solver_stage != FUKA_Config::STAGES::ECC_RED)
             return true;
-        if (!is_ecc_red_orbit_given())
-            return !bconfig->control(FUKA_Config::CONTROLS::USE_PN);
-        auto const same = [&](FUKA_Config::BIN_PARAMS const parameter) {
-            constexpr double relative_tolerance = 1e-10;
-            double const value = bconfig->set(parameter);
-            return std::abs(old_config.set(parameter) - value) <=
-                   relative_tolerance * std::abs(value);
-        };
-        return same(FUKA_Config::BIN_PARAMS::ECC_OMEGA) &&
-               same(FUKA_Config::BIN_PARAMS::ADOT);
+        // written with 17 digits
+        constexpr double stored_tolerance = 1e-10;
+        // estimates from two solves of the same solution differ by the Newton
+        // tolerance (1e-8 by default); the estimate itself is good to 1e-3
+        constexpr double estimate_tolerance = 1e-6;
+        auto const close =
+            [](double const a, double const b, double const tolerance) {
+                return std::abs(a - b) <= tolerance * std::abs(b);
+            };
+        double const tolerance = ecc_red_orbit_estimated ? estimate_tolerance
+                                                         : stored_tolerance;
+        double const omega = old_config.set(BIN_PARAMS::ECC_OMEGA);
+        return close(old_config.set(BIN_PARAMS::GOMEGA),
+                     omega,
+                     stored_tolerance) &&
+               close(omega, bconfig->set(BIN_PARAMS::ECC_OMEGA), tolerance) &&
+               close(old_config.set(BIN_PARAMS::ADOT),
+                     bconfig->set(BIN_PARAMS::ADOT),
+                     tolerance);
     }
 
     /**
@@ -430,27 +458,17 @@ struct FUKA_XCTS_Binary_base
                 integral("intS2", c2.surface + 1, spin_boundary(c2))};
     }
 
-    /// Whether ECC_RED uses the config's ECC_OMEGA and ADOT: both are set, and
-    /// USE_PN is off or already replaced them in this run.
-    [[nodiscard]] bool is_ecc_red_orbit_given() const {
-        auto& cfg = *bconfig;
-        return !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ADOT)) &&
-               !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA)) &&
-               (!cfg.control(FUKA_Config::CONTROLS::USE_PN) ||
-                ecc_red_orbit_kept);
-    }
-
     /**
      * @brief PN estimate of ECC_OMEGA and ADOT: the 3.5PN orbit at the
      * separation that reproduces the ADM angular momentum of the loaded
      * solution (bco_utils::pn_matched_separation), with its quasi-local spins.
      * For the initial guess, or without such a separation, the orbit at the
-     * coordinate distance.
-     * @param M1 mass of the first companion
-     * @param M2 mass of the second companion
+     * coordinate distance. Every rank gets the values of rank 0. Collective.
      */
-    void estimate_ecc_red_orbit(double const M1, double const M2) {
+    void estimate_ecc_red_orbit() {
+        update_coordinate_fields();
         auto& cfg = *bconfig;
+        auto const [M1, M2] = companion_masses();
         double const distance = cfg(FUKA_Config::BIN_PARAMS::DIST);
         auto pn = configured_pn_binary(cfg, M1, M2);
         std::optional<double> matched;
@@ -468,10 +486,13 @@ struct FUKA_XCTS_Binary_base
         }
         double const separation = matched.value_or(distance);
         auto const orbit = bco_utils::pn_orbit(pn, separation);
-        cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = orbit.omega;
         // the radial velocity is adot times the coordinate position:
         // pn_orbit_theory.md eq. (4)
-        cfg.set(FUKA_Config::BIN_PARAMS::ADOT) = orbit.drdt / distance;
+        std::array<double, 2> estimate{orbit.omega, orbit.drdt / distance};
+        // the ranks must agree on the reuse of a converged solution
+        MPI_Bcast(estimate.data(), 2, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+        cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = estimate[0];
+        cfg.set(FUKA_Config::BIN_PARAMS::ADOT) = estimate[1];
 
         if (rank != 0)
             return;
@@ -483,9 +504,8 @@ struct FUKA_XCTS_Binary_base
                   << '\n'
                   << FORMAT << "Distance: " << distance << '\n'
                   << FORMAT << "Spins: " << pn.chi1 << ", " << pn.chi2 << '\n'
-                  << FORMAT << "PN omega: " << orbit.omega << '\n'
-                  << FORMAT << "PN adot: " << orbit.drdt / distance
-                  << std::endl;
+                  << FORMAT << "PN omega: " << estimate[0] << '\n'
+                  << FORMAT << "PN adot: " << estimate[1] << std::endl;
         if (orbit.drdt >= 0.)
             std::cout << "Warning: no PN inspiral at this separation (inside "
                          "the innermost stable orbit); set ecc_omega and adot"
@@ -495,17 +515,22 @@ struct FUKA_XCTS_Binary_base
 
     /**
      * @brief Orbital frequency and radial velocity of the eccentricity
-     * reduction: the configured ECC_OMEGA and ADOT if both are given and
-     * USE_PN is off, otherwise the PN estimate of both
-     * (estimate_ecc_red_orbit). GOMEGA is set to ECC_OMEGA. Call it after the
-     * coordinate fields are updated and before the stage's system is created.
-     * @param M1 mass of the first companion
-     * @param M2 mass of the second companion
+     * reduction: the given pair if both are set and USE_PN is off, otherwise
+     * the PN estimate of both (estimate_ecc_red_orbit). GOMEGA is set to
+     * ECC_OMEGA. Call it once, on the solution the first ECC_RED solve starts
+     * from: resolution steps and refinement passes keep the orbit. Collective.
+     * @param given_omega configured ECC_OMEGA (NaN if unset)
+     * @param given_adot configured ADOT (NaN if unset)
      */
-    void set_ecc_red_orbit(double const M1, double const M2) {
-        if (!is_ecc_red_orbit_given())
-            estimate_ecc_red_orbit(M1, M2);
+    void set_ecc_red_orbit(double const given_omega, double const given_adot) {
         auto& cfg = *bconfig;
+        cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = given_omega;
+        cfg.set(FUKA_Config::BIN_PARAMS::ADOT) = given_adot;
+        ecc_red_orbit_estimated = std::isnan(given_omega) ||
+                                  std::isnan(given_adot) ||
+                                  cfg.control(FUKA_Config::CONTROLS::USE_PN);
+        if (ecc_red_orbit_estimated)
+            estimate_ecc_red_orbit();
         cfg.set(FUKA_Config::BIN_PARAMS::GOMEGA) =
             cfg(FUKA_Config::BIN_PARAMS::ECC_OMEGA);
     }
@@ -748,12 +773,7 @@ struct FUKA_XCTS_Binary_base
         auto& cfg = *bconfig;
         auto const h = holes(*space);
         binary_setup::set_mass_ratio(cfg, h);
-        double const mtot = cfg(h[0] ? FUKA_Config::BCO_PARAMS::MCH
-                                     : FUKA_Config::BCO_PARAMS::MADM,
-                                FUKA_Config::NODES::BCO1) +
-                            cfg(h[1] ? FUKA_Config::BCO_PARAMS::MCH
-                                     : FUKA_Config::BCO_PARAMS::MADM,
-                                FUKA_Config::NODES::BCO2);
+        auto const [m1, m2] = companion_masses();
 
         std::stringstream ss;
         ss << prefix;
@@ -767,7 +787,7 @@ struct FUKA_XCTS_Binary_base
         ss << cfg(FUKA_Config::BIN_PARAMS::DIST) << "."
            << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO1) << "."
            << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO2) << "."
-           << mtot << ".q" << cfg(FUKA_Config::BIN_PARAMS::Q) << "."
+           << m1 + m2 << ".q" << cfg(FUKA_Config::BIN_PARAMS::Q) << "."
            << resolution_tag(int(cfg(FUKA_Config::BIN_PARAMS::BIN_RES)));
         return ss.str();
     }
@@ -827,13 +847,10 @@ struct FUKA_XCTS_Binary_base
         for (FUKA_Config::STAGES const s : order) {
             if (!is_enabled(s))
                 continue;
-            if (s == FUKA_Config::STAGES::ECC_RED) {
-                // a reused solution of an earlier stage brought its own
-                bconfig->set(FUKA_Config::BIN_PARAMS::ADOT) = given_adot;
-                bconfig->set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = given_omega;
-            }
+            // a reused solution of an earlier stage brought its own pair
+            if (s == FUKA_Config::STAGES::ECC_RED)
+                set_ecc_red_orbit(given_omega, given_adot);
             bool const solved = solve_stage(s);
-            ecc_red_orbit_kept = s == FUKA_Config::STAGES::ECC_RED;
             if (own_stage ? is_stepping(s) : s == *last)
                 this->step_resolution_or_fit(
                     own_stage && stepping.fit_same_resolution && solved);
