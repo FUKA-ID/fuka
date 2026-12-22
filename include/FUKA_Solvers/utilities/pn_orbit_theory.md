@@ -45,21 +45,22 @@ is unique; it is accepted within 10 % of `d` (`default_max_separation_shift`).
 
     J_ADM = 1 / (8 pi) \oint A^ij xi_i dS_j                                  (3)  [arXiv:2103.09911 eq. (25)]
 
-with `xi` the rotation about the origin. The choice of the origin does not matter because the solution has no ADM linear
-momentum. `S_1` and `S_2` are the quasi-local spins (arXiv:2103.09911 eq. (28)) on the horizon of a hole or just outside a star.
+with `xi` the rotation about the center of mass; the choice of the center matters only for solutions with a residual ADM linear
+momentum (stages that do not impose that it vanishes). `S_1` and `S_2` are the quasi-local spins (arXiv:2103.09911 eq. (28)) on the horizon of a hole or just outside a star.
 
 The orbit is then `Omega_c(r_J)` and
 
     adot = (dr/dt)(r_J) / d                                                  (4)  [derived]
 
-because the solver's radial velocity is `adot` times the coordinate position (arXiv:2103.09911 eq. (60)): the companions
+because the solver's radial velocity is `adot` times the coordinate position (arXiv:2103.09911 eq. (17)): the companions
 approach each other with `adot d`, and `d - r_J` changes much more slowly than `d`.
 
 ## 3. When it is used
 
-- `ecc_omega` and `adot` both given and `use_pn off`: they are used as they are.
+- `ecc_omega` and `adot` both given and `use_pn off`: they are used as they are. A converged `ECC_RED` solution in the output
+  directory is reused only if it has the same two values; otherwise it is solved again and replaced.
 - One or both missing, or `use_pn on`: both come from section 2. With `use_pn on` the orbit is estimated once per run, before the first
-  `ECC_RED` solve; resolution steps and refinement passes keep it.
+  `ECC_RED` solve; resolution steps and refinement passes keep it. An existing `ECC_RED` solution is then not reused.
 - Nothing to match (`ECC_RED` directly from the superposed initial guess `initbin`, a head-on solution, no `r_J` within the accepted
   range): the PN orbit at `r = d`. The run prints which separation was used.
 - New setup: `global_omega` starts from `Omega_c(d)` with the configured spins (0 where `chi` is unset). It is replaced by the

@@ -234,7 +234,7 @@ resolution binary ID where walltimes or server failures are a concern prior to a
 - `fixed_lapse`: toggling this control enables a fixed lapse on the horizon - not recommended
 - `sequences`: this toggle is enabled by default and essentially tells the driver routine to start from scratch.
 If this is enabled when attempting to use a previous solution, the previous fields and numerical space (i.e. the `dat` file) is ignored
-- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `global_omega`
+- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `ecc_omega`
 parameters by hand (e.g. for iterative eccentricity reduction)
 - `resolve`: force all implicit compact object solutions to be resolved regardless of an existing previous solution
 - `centralized_cos`: stores all implicit COs into `$HOME_KADATH/COs`
@@ -395,8 +395,9 @@ binary has been created, two new parameters appear called `ecc_omega` and `adot`
   terms) will always be used for both, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`
 - In the event the control `use_pn` is set to `on`, the values for `ecc_omega` and `adot` will **ALWAYS** be overwritten,
   once per run
-- The estimates are saved in the config file: a run started from an `ECC_RED` solution keeps them unless `use_pn` is `on`.
-  To replace the orbit of an existing `ECC_RED` solution in the same directory, also set `resolve on`
+- The estimates are saved in the config file: a run started from an `ECC_RED` solution keeps them unless `use_pn` is `on`
+- An existing `ECC_RED` solution in the output directory is reused only if it has the given `ecc_omega` and `adot`; with
+  `use_pn on` it is always solved again
 - In the event `ecc_omega` and `adot` are both set and `use_pn` is set to `off`, these parameters will only be used in the
 `ecc_red` stage regardless of whether previous stages are ran that change `global_omega`
   - For an example, say one wanted to generate initial data using configurations and eccentricity reduction parameters from

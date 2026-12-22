@@ -229,6 +229,7 @@ struct FUKA_XCTS_Binary_base
     using solver_base_t::outputdir;
     using solver_base_t::rank;
     using solver_base_t::resolution;
+    using solver_base_t::solver_stage;
     using solver_base_t::space;
     using solver_base_t::syst;
 
@@ -340,6 +341,23 @@ struct FUKA_XCTS_Binary_base
         return binary_setup::same_shell_counts(*bconfig, old_config);
     }
 
+    /// A converged ECC_RED solution is reused only with the given orbit; without
+    /// one, any PN orbit does unless USE_PN asks for a new estimate.
+    bool is_requested_solution(base_config_t& old_config) override {
+        if (solver_stage != FUKA_Config::STAGES::ECC_RED)
+            return true;
+        if (!is_ecc_red_orbit_given())
+            return !bconfig->control(FUKA_Config::CONTROLS::USE_PN);
+        auto const same = [&](FUKA_Config::BIN_PARAMS const parameter) {
+            constexpr double relative_tolerance = 1e-10;
+            double const value = bconfig->set(parameter);
+            return std::abs(old_config.set(parameter) - value) <=
+                   relative_tolerance * std::abs(value);
+        };
+        return same(FUKA_Config::BIN_PARAMS::ECC_OMEGA) &&
+               same(FUKA_Config::BIN_PARAMS::ADOT);
+    }
+
     /**
      * @brief Integral of a definition of the current system over a domain
      * boundary.
@@ -396,13 +414,30 @@ struct FUKA_XCTS_Binary_base
                          "intS1 = A_ij * mm^i * sm^j / 2. / 4piG");
         measured.add_def(c2.surface + 1,
                          "intS2 = A_ij * mp^i * sp^j / 2. / 4piG");
-        // independent of the origin of the rotation field mg: the ADM linear
-        // momentum of a solution vanishes. arXiv:2103.09911 eq. (25)
+        // rotation about the center of mass (-xaxis, yaxis)
+        auto const shift_of = [&](FUKA_Config::BIN_PARAMS const axis) {
+            double const value = bconfig->set(axis);
+            return std::isnan(value) ? 0. : value;
+        };
+        measured.add_cst("xaxis", shift_of(FUKA_Config::BIN_PARAMS::COM));
+        measured.add_cst("yaxis", shift_of(FUKA_Config::BIN_PARAMS::COMY));
+        measured.add_def("Morb^i = mg^i + xaxis * ey^i + yaxis * ex^i");
+        // arXiv:2103.09911 eq. (25)
         measured.add_def(ndom - 1,
-                         "intJ = multr(A_ij * mg^i * einf^j) / 2. / 4piG");
+                         "intJ = multr(A_ij * Morb^i * einf^j) / 2. / 4piG");
         return {integral("intJ", ndom - 1, OUTER_BC),
                 integral("intS1", c1.surface + 1, spin_boundary(c1)),
                 integral("intS2", c2.surface + 1, spin_boundary(c2))};
+    }
+
+    /// Whether ECC_RED uses the config's ECC_OMEGA and ADOT: both are set, and
+    /// USE_PN is off or already replaced them in this run.
+    [[nodiscard]] bool is_ecc_red_orbit_given() const {
+        auto& cfg = *bconfig;
+        return !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ADOT)) &&
+               !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA)) &&
+               (!cfg.control(FUKA_Config::CONTROLS::USE_PN) ||
+                ecc_red_orbit_kept);
     }
 
     /**
@@ -468,13 +503,9 @@ struct FUKA_XCTS_Binary_base
      * @param M2 mass of the second companion
      */
     void set_ecc_red_orbit(double const M1, double const M2) {
-        auto& cfg = *bconfig;
-        bool const given =
-            !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ADOT)) &&
-            !std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA));
-        bool const use_pn = cfg.control(FUKA_Config::CONTROLS::USE_PN);
-        if (!given || (use_pn && !ecc_red_orbit_kept))
+        if (!is_ecc_red_orbit_given())
             estimate_ecc_red_orbit(M1, M2);
+        auto& cfg = *bconfig;
         cfg.set(FUKA_Config::BIN_PARAMS::GOMEGA) =
             cfg(FUKA_Config::BIN_PARAMS::ECC_OMEGA);
     }

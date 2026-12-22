@@ -137,6 +137,12 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
         return true;
     }
 
+    /// Whether a converged solution found on disk has the parameters this run
+    /// asks for, as far as the file name does not tell.
+    virtual bool is_requested_solution(base_config_t& /*old_config*/) {
+        return true;
+    }
+
     /**
      * @brief Step the config's resolution towards the final order of the
      * resolution sequence from the orders the current space has
@@ -299,7 +305,8 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
      * differ between ranks (only rank 0 writes and updates it), and every
      * rank must take the same branch.
      *
-     * Every rank reads the solution's `.info` file. A refined solution
+     * Every rank reads the solution's `.info` file. A solution with other
+     * parameters is rejected (is_requested_solution). A refined solution
      * (REFINED_LAYOUT) is accepted whatever its domain count; otherwise
      * is_compatible_solution decides. The converged names carry the shell
      * count (shells_resolution_tag), so a solution with another one is not
@@ -332,6 +339,12 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
             return false;
 
         base_config_t old_solution(path + ".info");
+        if (!is_requested_solution(old_solution)) {
+            if (rank == 0)
+                std::cout << "Not reused (other parameters): " << path
+                          << std::endl;
+            return false;
+        }
         // a refined solution has its own domain counts (split shells)
         bool const refined =
             old_solution.control(FUKA_Config::CONTROLS::REFINED_LAYOUT);
