@@ -165,7 +165,7 @@ and derivations: `include/FUKA_Solvers/utilities/rotation_law/rotation_law_theor
   | `p` | `q` | `lambda1` | `lambda2` | Use |
   |---|---|---|---|---|
   | 1 | 3 | 1.25 | 0.875 | 17 to 21 angular points |
-  | 1 | 3 | 1.5 | 0.75 | masses, spin and `Omega_c` to about `1e-3` from `res 13`; the constraints need 21 angular points (`2e-3`) or more |
+  | 1 | 3 | 1.5 | 0.75 | masses, spin and `Omega_c` to about `1e-3` from `res 13`; the constraints need 21 (`2e-3`) to 25 (`8e-4`) angular points |
   | 1 | 3 | 2 | 0.5 | exploratory only: `Omega_c` to about `3e-2` at `res 21`, in 3D only by [stepped restarts](#large-ratios-in-3d) |
   | 1 | 3 | 3 | 0.5 | not usable: fails at `res 13` |
   | 2 | 3 | 2 | 0.5 | not usable: fails at some resolutions, `Omega_c` does not converge |
@@ -360,6 +360,11 @@ For `lambda1 1.5`, `lambda2 0.75`, starting from a converged `res 17`, the pass 
 largest relative constraint from `6.7e-3` to `1.9e-3`.  Its solve took 28 minutes on 160 cores of 5 nodes.  The memory
 of all processes peaked at 428 GB, 123 GB of it on the fullest node; the MUMPS estimate in the output (196 GB) covers
 the linear solver only.
+
+The next pass from 21 to 25 angular points lowers it to `8.0e-4`, in 35 minutes on 120 cores of 10 nodes (12 ranks per
+node, about 550 GB in total and 67 GB on the fullest node).  It was run with `refine_constraint_tol 1`, which raises only
+the orders that the spectral tails ask for: the constraints of this law are limited by the angular order, and more
+radial points would only add to the cost.
 
 Spread the MPI ranks evenly over the nodes, e.g. with `--ntasks-per-node` in SLURM.  With only the numbers of nodes and
 tasks given, SLURM may fill the first nodes and leave one rank on each of the others.  The fullest node then decides
