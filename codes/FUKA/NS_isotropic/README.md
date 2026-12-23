@@ -130,38 +130,8 @@ ns
 
 ## Rotation laws
 
-Both laws give the angular velocity as a function of the specific angular momentum `j = u^t u_phi`. Equations, sources
-and derivations: `include/FUKA_Solvers/utilities/rotation_law/rotation_law_theory.md`.
-
-- `keh` (default): `Omega = Omega_c - j / A^2`; `Omega` falls from the axis outwards. Parameter: `A_ratio`.
-- `uryu8`: `Omega = Omega_c [1 + (j / (B^2 Omega_c))^p] / [1 + (j / (A^2 Omega_c))^(p+q)]` (arXiv:1709.02643 eq. (8));
-  `Omega` rises to a maximum inside the star and falls towards the surface, as in the remnants of binary neutron star
-  mergers. Parameters:
-    - `lambda1`: `Omega_max / Omega_c` (`>= 1`)
-    - `lambda2`: `Omega_eq / Omega_c` at the equator of the surface (`0 < lambda2 <= lambda1`)
-    - `p`, `q`: integer exponents, `1` and `3` if they are not given
-
-  The solver determines `A` and `B` and writes them to the config of the solution. `lambda1 = lambda2 = 1` is uniform
-  rotation.
-
-  Starting from a uniformly rotating star, the quasi-isotropic solver first raises the two ratios in steps at the first
-  axis ratio; every step is kept as a solution file.
-
-  The maximum of `Omega` lies close to the axis and needs angular resolution: with `lambda1 1.5`, `lambda2 0.75` the
-  central angular velocity is converged to about `1e-3` at `res 13`, with `lambda1 2`, `lambda2 0.5` only to about `3e-2` at
-  `res 21`. `p 2` is harder still and may have no smooth solution for a compact star.
-
-For example
-
-```
-    differential_rotation
-    {
-        R_ratio 0.6
-        law uryu8
-        lambda1 2
-        lambda2 0.5
-    }
-```
+`law keh` (default) and `law uryu8`, their parameters and the resolution they need are described in the
+[NS_DIFFROT README](../NS_DIFFROT/README.md#rotation-laws); both solvers share them.
 
 ## Stages
 

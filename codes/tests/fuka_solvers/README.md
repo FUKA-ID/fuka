@@ -14,7 +14,7 @@ on success and 1 on failure. Design of what is tested: `include/FUKA_Solvers/uti
 | `test_bin_bh_layout` | any | `Space_bin_bh` with per-domain orders: constructors, save / load, rejected inconsistent orders, a Laplace problem on an import-matched layout, layout rebuild and field transfer, binary refinement on synthetic spectra, sampled constraints |
 | `test_bin_ns_layout` | any | the same for `Space_bin_ns` (with and without shells inside a star), adapted surfaces, the initial binary layout from isolated stars, binary configs keeping the stars' shell counts |
 | `test_bco_sequence` | 1 | mass and spin fixing values of compact objects (`bco_sequence.hpp`): BH and NS defaults, `<key>_fixed` entries, a mass or spin fixed twice or not at all, binary companions, a sequence converted from `Parameter_sequence` and its printout |
-| `test_rotation_law` | 1 | differential rotation laws (`rotation_law_theory.md`): the uryu8 profile (ratios, maximum, derivative, first integral against quadrature and its elementary form), its operators on a field, uniform limit, laws read from a config and their errors |
+| `test_rotation_law` | 1 | differential rotation laws (`rotation_law_theory.md`): the uryu8 profile (ratios, maximum, derivative, first integral against quadrature and its elementary form), the derivative of the integral, its operators on a field against the law written out and finite differences, uniform limit, laws read from a config and their errors |
 | `test_bhns_layout` | any | the same for `Space_bhns`, including the star nucleus following its adapted pair |
 
 ## Build and run

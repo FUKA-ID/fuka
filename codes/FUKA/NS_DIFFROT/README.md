@@ -157,11 +157,14 @@ and derivations: `include/FUKA_Solvers/utilities/rotation_law/rotation_law_theor
   rotation.
 
   Starting from a uniformly rotating star, the quasi-isotropic solver first raises the two ratios in steps at the first
-  axis ratio; every step is kept as a solution file.
+  axis ratio; every step is kept as a solution file.  The 3D stage has no such steps, see
+  [Large ratios in 3D](#large-ratios-in-3d).
 
-  The maximum of `Omega` lies close to the axis and needs angular resolution: with `lambda1 1.5`, `lambda2 0.75` the
-  central angular velocity is converged to about `1e-3` at `res 13`, with `lambda1 2`, `lambda2 0.5` only to about `3e-2` at
-  `res 21`. `p 2` is harder still and may have no smooth solution for a compact star.
+  The maximum of `Omega` lies close to the axis and needs angular resolution.  With `lambda1 1.5`, `lambda2 0.75` the
+  central angular velocity is converged to about `1e-3` at `res 13`, but the constraints on the axis only fall steadily
+  above `res 17` and are still at a relative `1e-3` with 25 angular points.  With `lambda1 2`, `lambda2 0.5` the central angular
+  velocity is only converged to about `3e-2` at `res 21`.  `p 2` is harder still and may have no smooth solution for a
+  compact star.  Errors do not fall uniformly with `res` (theory §4.2): compare at least three resolutions.
 
 For example
 
@@ -304,6 +307,33 @@ Existing quasi-isotropic solutions can also be converted by hand using
     ./bin/Release/setup_from_iso NS_ISO_DIFF_ROT.<...>.info
 
 which writes `initns_xcts.info/dat`, an XCTS initial guess that `solve` accepts.
+
+## Large ratios in 3D
+
+With the `uryu8` law and `lambda1 2`, `lambda2 0.5` the first 3D solve does not converge (the residual becomes NaN) from the
+quasi-isotropic solution.  Solve a weaker law first and restart from its solution:
+
+1. solve with `lambda1 1.5`, `lambda2 0.75`
+2. in the config of the solution (`NS_DIFF_ROT.<...>.info`, which has `sequences off`) raise `lambda1` by `0.125` and lower
+   `lambda2` by `0.0625`
+3. run `solve` on that config, and repeat from 2. with the new solution
+
+## Refinement of the uryu8 law
+
+The [adaptive refinement](../README.md) keeps the angular order of the star at `refine_strict_from` (17), which is
+too low for the constraints of the `uryu8` law.  Raise the limit in the `sequence_settings`, up to `max_angular_resolution`:
+
+```
+sequence_settings
+{
+    refine_strict_from 25
+}
+```
+
+For `lambda1 1.5`, `lambda2 0.75`, starting from a converged `res 17`, the pass from 17 to 21 angular points lowers the
+largest relative constraint from `6.7e-3` to `1.9e-3`; its solve took 28 minutes on 160 cores of 5 nodes with 200 GB
+in total.  The next pass to 25 was refused by MUMPS as too large for the memory of 10 nodes, and the refinement then
+ends with the last accepted solution.
 
 ## Uniformly rotating stars
 

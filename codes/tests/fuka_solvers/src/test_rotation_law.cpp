@@ -73,6 +73,7 @@ void test_profile(int const p,
                             ", " + std::to_string(lambda2) + "): ";
     double largest = 0.;
     double derivative = 0.;
+    double integral_derivative = 0.;
     double integral = 0.;
     double elementary = 0.;
     constexpr int samples = 20000;
@@ -86,6 +87,12 @@ void test_profile(int const p,
             (profile.omega(s + step) - profile.omega(s - step)) / (2. * step);
         derivative =
             std::max(derivative, std::fabs(difference - profile.domega(s)));
+        double const integral_difference =
+            (profile.integral(s + step) - profile.integral(s - step)) /
+            (2. * step);
+        integral_derivative =
+            std::max(integral_derivative,
+                     std::fabs(integral_difference - s * profile.domega(s)));
         integral =
             std::max(integral,
                      std::fabs(profile.integral(s) - s * profile.omega(s) +
@@ -107,12 +114,17 @@ void test_profile(int const p,
           tag + "Omega_max / Omega_c",
           largest - lambda1);
     check(derivative < 1e-7, tag + "derivative", derivative);
+    check(integral_derivative < 1e-7,
+          tag + "derivative of the integral",
+          integral_derivative);
     check(integral < 1e-13, tag + "integral, quadrature", integral);
     if (p == 1 && q == 3)
         check(elementary < 1e-13, tag + "integral, elementary", elementary);
 }
 
-/// Operators on a field j / j_eq = r^2 sin^2(theta) / R^2 and its variation.
+/// Operators of (p, q) = (1, 3) on a field j / j_eq = r^2 sin^2(theta) / R^2:
+/// values against the law and its integral written out, variations against a
+/// finite difference of the operators.
 void test_operators() {
     Dim_array res(2);
     res.set(0) = 17;
@@ -135,6 +147,7 @@ void test_operators() {
     Scalar one(space);
     one = 1.;
     one.std_base();
+    constexpr double step = 1e-5;
     double value = 0.;
     double variation = 0.;
     for (int d = 0; d <= 1; ++d) {
@@ -147,26 +160,41 @@ void test_operators() {
         auto const omega = rotation_law_detail::uryu8_omega(term, &params);
         auto const integral =
             rotation_law_detail::uryu8_integral(term, &params);
+        Scalar const above(s + step * ds);
+        Scalar const below(s - step * ds);
+        Term_eq const term_above(d, above);
+        Term_eq const term_below(d, below);
+        auto const difference = [&](auto const& ope) {
+            return Tensor((ope(term_above, &params).get_val_t() -
+                           ope(term_below, &params).get_val_t()) /
+                          (2. * step));
+        };
+        auto const omega_difference =
+            difference(rotation_law_detail::uryu8_omega);
+        auto const integral_difference =
+            difference(rotation_law_detail::uryu8_integral);
         Index pos(space.get_domain(d)->get_nbr_points());
         do {
-            double const x = s(d)(pos);
-            double const dx = ds(d)(pos);
+            double const x = profile.x_eq * s(d)(pos);
+            double const law = (1. + profile.beta * x) / (1. + std::pow(x, 4));
+            double const law_integral =
+                s(d)(pos) * law - elementary_13(profile.beta, x) / profile.x_eq;
             auto const at = [&](Tensor const& t) {
                 return t()(d)(pos);
             };
-            value = std::max(
-                {value,
-                 std::fabs(at(omega.get_val_t()) - profile.omega(x)),
-                 std::fabs(at(integral.get_val_t()) - profile.integral(x))});
+            value =
+                std::max({value,
+                          std::fabs(at(omega.get_val_t()) - law),
+                          std::fabs(at(integral.get_val_t()) - law_integral)});
             variation = std::max(
                 {variation,
-                 std::fabs(at(omega.get_der_t()) - profile.domega(x) * dx),
+                 std::fabs(at(omega.get_der_t()) - at(omega_difference)),
                  std::fabs(at(integral.get_der_t()) -
-                           x * profile.domega(x) * dx)});
+                           at(integral_difference))});
         } while (pos.inc());
     }
     check(value < 1e-13, "operators: value", value);
-    check(variation < 1e-13, "operators: variation", variation);
+    check(variation < 1e-7, "operators: variation", variation);
 }
 
 void test_config() {
@@ -189,6 +217,14 @@ void test_config() {
     check(uryu8->filename_tag() == "p.1.q.3.l1.2.l2.0.5.Rr.0.6.",
           "config: uryu8, default p and q",
           0.);
+    for (auto const idx : {DIFFROT_PARAMS::DIFF_P, DIFFROT_PARAMS::DIFF_Q}) {
+        auto const preset = bconfig.set_diffrot(idx);
+        bconfig.set_diffrot(idx) = 0.;
+        check(throws([&] { (void)make_rotation_law(bconfig); }),
+              "config: a given p or q of 0 is an error",
+              0.);
+        bconfig.set_diffrot(idx) = preset;
+    }
     bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_P) = 1.5;
     check(throws([&] { (void)make_rotation_law(bconfig); }),
           "config: a non-integer p is an error",

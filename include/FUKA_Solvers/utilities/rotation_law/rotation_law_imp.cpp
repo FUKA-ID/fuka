@@ -13,6 +13,7 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <variant>
 
 #include "FUKA_Solvers/utilities/solver/format_settings.hpp"
 #include "name_tools.hpp"
@@ -285,13 +286,21 @@ std::unique_ptr<Rotation_law> make_rotation_law(config_t& bconfig) {
     auto const value = [&](DIFFROT_PARAMS const idx) {
         return bconfig.template diffrot<double>(idx);
     };
-    // an exponent missing in the config reads as 0
+    // value() reads a missing parameter as 0: only a missing exponent (NaN in
+    // the config) takes its preset, a given 0 is out of range
+    auto const missing = [&](DIFFROT_PARAMS const idx) {
+        auto const* const stored =
+            std::get_if<double>(&bconfig.set_diffrot(idx));
+        return stored && std::isnan(*stored);
+    };
     auto const exponent = [&](DIFFROT_PARAMS const idx, int const preset) {
+        if (missing(idx))
+            return preset;
         double const v = value(idx);
         if (v != std::floor(v))
             throw Collective_error(
                 "uryu8 rotation law: p and q must be integers");
-        return v == 0. ? preset : static_cast<int>(v);
+        return static_cast<int>(v);
     };
     std::string const law = str_tolower(
         bconfig.template diffrot<std::string>(DIFFROT_PARAMS::DIFF_LAW));

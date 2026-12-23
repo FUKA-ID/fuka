@@ -102,17 +102,42 @@ the spectral expansion would lose its convergence.
 
 `Omega` varies on the scale of `j`, not of the star: for (p, q, lambda1, lambda2) = (1, 3, 2, 0.5) its maximum lies at
 about a quarter of the equatorial radius from the axis. At constant `r` this is a narrow feature in `theta`, and the
-angular order sets the accuracy. In the Newtonian limit (`j = varpi^2 Omega`) the largest interpolation error of
-`Omega / Omega_c` in `theta` at the radius of the equator is
+angular order sets the accuracy.
 
-| p | lambda1 | lambda2 | 9 points | 13 | 17 | 21 | 33 |
-|---|---|---|---|---|---|---|---|
-| 1 | 1.25 | 0.875 | 3e-3 | 4e-4 | 6e-5 | 7e-6 | 4e-8 |
-| 1 | 1.5 | 0.75 | 4e-2 | 8e-3 | 2e-3 | 4e-4 | 3e-5 |
-| 1 | 2 | 0.5 | 3e-1 | 9e-2 | 3e-2 | 3e-2 | 5e-3 |
-| 2 | 2 | 0.5 | 3e-1 | 4e-1 | 3e-1 | 2e-1 | 1e-1 |
+**Decay of the angular spectrum.** In the Newtonian limit (`j = varpi^2 Omega`) at the radius of the equator, the law reads
 
-For a given metric, `Omega(j)` and `j(Omega)` define a smooth `Omega(r, theta)` only while
+    sin^2(theta) = x / (K F(x)) = x (1 + x^(p+q)) / (K (1 + beta x^p)),    K = x_eq / lambda2.
+
+Its solution `x(theta)` has branch points where `d sin^2(theta) / dx = 0`. With `c = cos(2 theta) = 1 - 2 sin^2(theta)` at a
+branch point, the coefficient of `cos(2 n theta)` falls as `rho^-n`, `rho = |c + sqrt(c^2 - 1)| > 1` for the branch point
+with the smallest `rho`. For the KEH law with `A = A_ratio` times the equatorial radius, the singularity is the pole
+`sin^2(theta) = -A_ratio^2`.
+
+| law | rho | | law | rho |
+|---|---|---|---|---|
+| uryu8 (1, 3, 1.25, 0.875) | 1.50 | | KEH, A_ratio 1 | 5.83 |
+| uryu8 (1, 3, 1.5, 0.75) | 1.26 | | KEH, A_ratio 0.5 | 2.62 |
+| uryu8 (1, 3, 2, 0.5) | 1.11 | | KEH, A_ratio 0.35 | 1.99 |
+| uryu8 (2, 3, 2, 0.5) | 1.03 | | | |
+
+**Sign of the coefficients.** The branch points of uryu8 are complex pairs, so that the coefficients oscillate,
+`rho^-n cos(a n + b)` with `a = arg(c + sqrt(c^2 - 1))`, 0.9 for (1, 3, 1.5, 0.75). An error can therefore be accidentally
+small at one order and not fall between the next two: a single pair of resolutions shows neither convergence nor a stall.
+
+**Constraints need more points than Omega.** They contain second derivatives, which on the axis weight mode `n` by about
+`n^2`. The largest relative violation lies on the axis, in the star and in the vacuum outside. Measured with NS_DIFFROT
+(Gamma = 2, M_ADM 1.4, R_ratio 0.6, fixed radial orders), relative rms of the momentum constraint outside the surface:
+
+| N_theta | (1.5, 0.75) | (1.25, 0.875) | KEH, A_ratio 0.35 | KEH, A_ratio 1 |
+|---|---|---|---|---|
+| 9 | 9.7e-3 | 3.6e-3 | 7.2e-3 | 5.3e-6 |
+| 11 | 7.6e-4 | 2.3e-3 | 2.3e-3 | 1.2e-6 |
+| 13 | 4.4e-3 | 1.2e-3 | 7.3e-4 | 3.6e-7 |
+| 17 | 5.6e-3 | 2.3e-4 | 4.6e-4 | |
+| 21 | 1.6e-3 | 1.1e-6 | 7.2e-5 | |
+| 25 | 6.5e-4 | 1.8e-5 | | |
+
+**Existence.** For a given metric, `Omega(j)` and `j(Omega)` define a smooth `Omega(r, theta)` only while
 
     1 - (d ln F / d ln x) (d ln j / d ln Omega) > 0,    d ln j / d ln Omega = Omega / (Omega - omega) (1 + U^2) / (1 - U^2)
 
