@@ -160,11 +160,19 @@ and derivations: `include/FUKA_Solvers/utilities/rotation_law/rotation_law_theor
   axis ratio; every step is kept as a solution file.  The 3D stage has no such steps, see
   [Large ratios in 3D](#large-ratios-in-3d).
 
-  The maximum of `Omega` lies close to the axis and needs angular resolution.  With `lambda1 1.5`, `lambda2 0.75` the
-  central angular velocity is converged to about `1e-3` at `res 13`, but the constraints on the axis only fall steadily
-  above `res 17` and are still at a relative `1e-3` with 25 angular points.  With `lambda1 2`, `lambda2 0.5` the central angular
-  velocity is only converged to about `3e-2` at `res 21`.  `p 2` is harder still and may have no smooth solution for a
-  compact star.  Errors do not fall uniformly with `res` (theory §4.2): compare at least three resolutions.
+  The maximum of `Omega` lies close to the axis and needs angular resolution.  Tested for a polytrope with `Gamma = 2`:
+
+  | `p` | `q` | `lambda1` | `lambda2` | Use |
+  |---|---|---|---|---|
+  | 1 | 3 | 1.25 | 0.875 | 17 to 21 angular points |
+  | 1 | 3 | 1.5 | 0.75 | masses, spin and `Omega_c` to about `1e-3` from `res 13`; the constraints need 21 angular points (`2e-3`) or more |
+  | 1 | 3 | 2 | 0.5 | exploratory only: `Omega_c` to about `3e-2` at `res 21`, in 3D only by [stepped restarts](#large-ratios-in-3d) |
+  | 1 | 3 | 3 | 0.5 | not usable: fails at `res 13` |
+  | 2 | 3 | 2 | 0.5 | not usable: fails at some resolutions, `Omega_c` does not converge |
+
+  Errors do not fall uniformly with `res` (theory §4.2): compare at least three resolutions.  The published model with
+  `lambda1 2`, `lambda2 0.5` and `R_ratio 0.25` (arXiv:1709.02643, Model IV) has not been reproduced: its `Omega_c` still
+  changes by 2 % between `res 33` and `res 41` of the quasi-isotropic solver.
 
 For example
 
@@ -173,8 +181,8 @@ For example
     {
         R_ratio 0.6
         law uryu8
-        lambda1 2
-        lambda2 0.5
+        lambda1 1.5
+        lambda2 0.75
     }
 ```
 
@@ -308,6 +316,24 @@ Existing quasi-isotropic solutions can also be converted by hand using
 
 which writes `initns_xcts.info/dat`, an XCTS initial guess that `solve` accepts.
 
+## Stars near the maximum mass
+
+Fix the central enthalpy (`hc_fixed`) instead of the ADM mass: at fixed `R_ratio` the mass has a maximum along the
+sequence, and no solution exists for a larger mass.
+
+The 3D solver is conformally flat, NS_isotropic solves the full metric.  Near the maximum mass the two differ by a few
+percent.  Example: Model DR of arXiv:1709.02643 (Table III; conformally flat, `keh`, `A_ratio 1`, `R_ratio 0.25`,
+`Gamma = 2`), scaled to `K = 100` and compared at its maximum rest-mass density `1.0e-3`:
+
+| | `Omega_c` | `M_ADM` | `M_0` | `J / M_ADM^2` |
+|---|---|---|---|---|
+| published | 0.0850 | 3.163 | 3.502 | 0.952 |
+| NS_DIFFROT, `res 13` | 0.0845 | 3.165 | 3.502 | 0.952 |
+| NS_isotropic, `res 21` | 0.0860 | 3.091 | 3.461 | 0.981 |
+
+Compare with conformally flat publications through NS_DIFFROT only.  At `M_ADM 1.4` and `R_ratio 0.6` the difference is
+below `1e-3` in `M_0` and about `3e-3` in the spin.
+
 ## Large ratios in 3D
 
 With the `uryu8` law and `lambda1 2`, `lambda2 0.5` the first 3D solve does not converge (the residual becomes NaN) from the
@@ -331,9 +357,13 @@ sequence_settings
 ```
 
 For `lambda1 1.5`, `lambda2 0.75`, starting from a converged `res 17`, the pass from 17 to 21 angular points lowers the
-largest relative constraint from `6.7e-3` to `1.9e-3`; its solve took 28 minutes on 160 cores of 5 nodes with 200 GB
-in total.  The next pass to 25 was refused by MUMPS as too large for the memory of 10 nodes, and the refinement then
-ends with the last accepted solution.
+largest relative constraint from `6.7e-3` to `1.9e-3`.  Its solve took 28 minutes on 160 cores of 5 nodes.  The memory
+of all processes peaked at 428 GB, 123 GB of it on the fullest node; the MUMPS estimate in the output (196 GB) covers
+the linear solver only.
+
+Spread the MPI ranks evenly over the nodes, e.g. with `--ntasks-per-node` in SLURM.  With only the numbers of nodes and
+tasks given, SLURM may fill the first nodes and leave one rank on each of the others.  The fullest node then decides
+whether a pass fits, and the refinement ends with the last accepted solution although the job has enough memory.
 
 ## Uniformly rotating stars
 
