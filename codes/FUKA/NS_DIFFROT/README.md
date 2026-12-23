@@ -4,7 +4,7 @@
 # 1. Overview
 
 The NS_DIFFROT code generates isolated neutron stars in the same conformally flat, maximally sliced XCTS
-formulation as the NS solver, but the stars can be differentially rotating.  Differential rotation follows
+formulation as the NS solver, but the stars can be differentially rotating.  By default, differential rotation follows
 the KEH "j-constant" law (Komatsu, Eriguchi & Hachisu 1989, MNRAS 239, 153; in the form used here
 arXiv:2601.05176 eq. (46))
 
@@ -25,6 +25,9 @@ Differentially rotating stars can be strongly deformed, therefore they are not f
 - the mass (`madm`, or the baryonic mass with `mb_fixed`)
 - the axis ratio `R_ratio = R_p / R_e` (polar over equatorial coordinate radius of the surface)
 - the degree of differential rotation `A_ratio = A / R_e`
+
+The law `uryu8`, whose angular velocity has its maximum inside the star, is described in
+[Rotation laws](#rotation-laws).
 
 The solver then determines `Omega_c`, `A`, `R_e` and the angular velocity field `Omega`.  The resulting spin,
 angular momentum, masses and radii can be obtained from the reader.
@@ -132,9 +135,45 @@ ns
 - `chi`: the dimensionless spin, only used by the `uniform_rotation` stage
 - `res`: the final global resolution of interest
 - `differential_rotation`:
-    - `law`: the rotation law, currently `keh`
+    - `law`: the rotation law, `keh` or `uryu8` (see [Rotation laws](#rotation-laws))
     - `R_ratio`: `R_p / R_e`, the axis ratio of the surface (`< 1`)
-    - `A_ratio`: `A / R_e`; `1e6` is uniform rotation, `~1` is strong differential rotation
+    - `A_ratio` (`keh`): `A / R_e`; `1e6` is uniform rotation, `~1` is strong differential rotation
+    - `lambda1`, `lambda2`, `p`, `q` (`uryu8`): see [Rotation laws](#rotation-laws)
+
+## Rotation laws
+
+Both laws give the angular velocity as a function of the specific angular momentum `j = u^t u_phi`. Equations, sources
+and derivations: `include/FUKA_Solvers/utilities/rotation_law/rotation_law_theory.md`.
+
+- `keh` (default): `Omega = Omega_c - j / A^2`; `Omega` falls from the axis outwards. Parameter: `A_ratio`.
+- `uryu8`: `Omega = Omega_c [1 + (j / (B^2 Omega_c))^p] / [1 + (j / (A^2 Omega_c))^(p+q)]` (arXiv:1709.02643 eq. (8));
+  `Omega` rises to a maximum inside the star and falls towards the surface, as in the remnants of binary neutron star
+  mergers. Parameters:
+    - `lambda1`: `Omega_max / Omega_c` (`>= 1`)
+    - `lambda2`: `Omega_eq / Omega_c` at the equator of the surface (`0 < lambda2 <= lambda1`)
+    - `p`, `q`: integer exponents, `1` and `3` if they are not given
+
+  The solver determines `A` and `B` and writes them to the config of the solution. `lambda1 = lambda2 = 1` is uniform
+  rotation.
+
+  Starting from a uniformly rotating star, the quasi-isotropic solver first raises the two ratios in steps at the first
+  axis ratio; every step is kept as a solution file.
+
+  The maximum of `Omega` lies close to the axis and needs angular resolution: with `lambda1 1.5`, `lambda2 0.75` the
+  central angular velocity is converged to about `1e-3` at `res 13`, with `lambda1 2`, `lambda2 0.5` only to about `3e-2` at
+  `res 21`. `p 2` is harder still and may have no smooth solution for a compact star.
+
+For example
+
+```
+    differential_rotation
+    {
+        R_ratio 0.6
+        law uryu8
+        lambda1 2
+        lambda2 0.5
+    }
+```
 
 ## Stages
 
@@ -149,7 +188,7 @@ stages
 
 - `norot_bc`: the non-rotating (TOV) solution
 - `uniform_rotation`: a uniformly rotating solution fixed by `chi`
-- `differential_rotation`: a differentially rotating solution fixed by `R_ratio` and `A_ratio`
+- `differential_rotation`: a differentially rotating solution fixed by `R_ratio` and the rotation law
 - `total_bc`: accepted for configs from earlier versions and read as `uniform_rotation`
 
 The last enabled stage is the one that is solved for.

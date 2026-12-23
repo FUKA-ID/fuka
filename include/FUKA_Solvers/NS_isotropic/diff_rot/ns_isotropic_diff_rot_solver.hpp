@@ -11,6 +11,7 @@
 #pragma once
 #include <memory>
 #include "FUKA_Solvers/NS_isotropic/ns_isotropic_solver_base.hpp"
+#include "FUKA_Solvers/utilities/rotation_law/rotation_law.hpp"
 #include "FUKA_Solvers/utilities/sequences/ns_sequence.hpp"
 
 /**
@@ -37,7 +38,8 @@ class NS_isotropic_DIFF_ROT : public NS_isotropic_base<config_t, space_t> {
     Scalar& lap_wterm;
     Scalar& Omega;
     std::unique_ptr<ns_sequence const> seq;
-    std::string law{};
+    /// Rotation law of the config.
+    std::unique_ptr<Rotation_law> law;
 
     /// Specify base class members used to avoid this->
     using NS_isotropic_base<config_t, space_t>::space;
@@ -86,10 +88,12 @@ class NS_isotropic_DIFF_ROT : public NS_isotropic_base<config_t, space_t> {
     void solve();
     void solve(ns_sequence const* sequence_in);
 
-    /// solver stage - depending on rotation law
-    void keh_stage();
+    /// Solve the system of the star with the rotation law of the config.
+    void diff_rot_stage();
 
     void update_config_quantities(System_of_eqs& syst) {
+        save_rotation_law_scales(*law, bconfig);
+
         // compute the ADM mass as surface integral at infinity
         Val_domain integMadm(syst.give_val_def("intMadm")()(ndom - 1));
         double Madm = space.get_domain(ndom - 1)->integ(integMadm, OUTER_BC);

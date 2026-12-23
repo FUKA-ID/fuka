@@ -19,54 +19,12 @@
 namespace Kadath {
 namespace FUKA_Solvers {
 
-// Omega(j) version
 template <class eos_t, typename config_t, typename space_t>
-void NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::keh_stage() {
+void NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::diff_rot_stage() {
     int rank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
     std::string stagename = "DIFF_ROT";
-
-    // Extract Constants
-    double diffAratio = bconfig.template diffrot<double>(
-        FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO);
-    double diffRratio = bconfig.template diffrot<double>(
-        FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO);
-    // Sad tool to make system of equations work with constants
-    Scalar one(space);
-    one = 1;
-    one.std_base();
-
-    auto npts = space.get_domain(1)->get_nbr_points();
-    Index pos_origin(space.get_domain(0)->get_nbr_points());
-    Index pos_eq(npts);
-    pos_eq.set(0) = npts(0) - 1;  /// Set to outer radius
-    pos_eq.set(1) = npts(1) - 1;  /// Set theta to be on the xy plane.
-
-    Index pos_pole(npts);
-    pos_pole.set(0) = npts(0) - 1;  /// Set to outer radius
-
-    auto adpt_dom = space.get_domain(1);
-    double R0 = adpt_dom->get_radius()(pos_eq);
-    double Rp = adpt_dom->get_radius()(pos_pole);
-
-    bconfig.set(FUKA_Config::BCO_PARAMS::RMID) = R0;
-
-    // Initialize rotation law parameter A
-    double diffA = diffAratio * R0;
-
-    std::string firstint{
-        "firstint = (H + log(N) - log(W)) - 0.5 * j^2 / diffA^2"};
-
-    if (rank == 0)
-        std::cout << "###################################" << std::endl
-                  << "Differential Rotating models (KEH)" << std::endl
-                  << firstint << std::endl
-                  << "Fixed A / R0: " << diffAratio << std::endl
-                  << "Fixed Rp / Re: " << diffRratio << std::endl
-                  << "Initial Rp/Re: " << Rp / R0 << "\n"
-                  << "Initial R0: " << R0 << std::endl
-                  << "###################################" << "\n\n";
 
     // setup a system of equations
     System_of_eqs syst(space, 0, ndom - 1);
@@ -80,24 +38,13 @@ void NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::keh_stage() {
         syst.add_cst("hc", bconfig(FUKA_Config::BCO_PARAMS::HC));
     }
 
-    syst.add_cst("one", one);
-
-    // KEH Constants
-    syst.add_cst("diffAratio", diffAratio);
-    syst.add_cst("Rratio", diffRratio);
-
-    // KEH Variables
-    syst.add_var("diffA", diffA);
-    syst.add_var("omec", bconfig(FUKA_Config::BCO_PARAMS::OMEGA));
-    syst.add_var("R0", bconfig(FUKA_Config::BCO_PARAMS::RMID));
-
-    // KEH Definitions
-    syst.add_def("diffAField = one * diffA");
-    syst.add_def("r = multr(one)");
-    syst.add_def("omeratio = omec / Omega");
-
+    // j = u^t u_phi (arXiv:1709.02643 eq. (2)), u^t = W / N and u_phi = W UphiL
     syst.add_def("j = Wsq / N * UphiL");
-    syst.add_def("omelaw = omec - j / diffA^2");
+    law->add_definitions(syst,
+                         bconfig(FUKA_Config::BCO_PARAMS::OMEGA),
+                         bconfig(FUKA_Config::BCO_PARAMS::RMID));
+    if (rank == 0)
+        law->print_setup(std::cout);
 
     for (int d = 0; d < ndom; d++) {
         switch (d) {
@@ -145,10 +92,7 @@ void NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::keh_stage() {
                 // definition for the baryonic mass integral
                 syst.add_def(d, "intMb = W * rho * A^2 * B * 4piG / 2");
 
-                // first integral of the euler equation for a differentially
-                // rotating
-                // star This is rotation law specific
-                syst.add_def(d, firstint.c_str());
+                syst.add_def(d, law->first_integral().c_str());
                 syst.add_eq_full(d, "Omega - omelaw = 0");
                 break;
             // outside the matter is absent and the sources are zero
@@ -222,9 +166,7 @@ void NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::keh_stage() {
         }
     }
 
-    syst.add_eq_val(0, "diffAField/R0 - diffAratio", pos_origin);
-    syst.add_eq_val(1, "r/R0 - 1", pos_eq);
-    syst.add_eq_val(1, "r/R0 - Rratio", pos_pole);
+    law->add_closing_equations(syst);
 
     // parameters for the solver loop
     bool endloop = false;

@@ -159,6 +159,33 @@ class launch_diff_rot_solver {
 };
 
 /**
+ * @brief Solve for the ratios between uniform rotation and the uryu8 law of
+ * the config (uryu8_start_ratios), at the current axis ratio.
+ * @param bconfig NS config; updated to the last solution, rotation law and
+ * controls as before
+ * @param solve_step solves the star of bconfig
+ */
+template <typename config_t, typename solve_step_t>
+void solve_uryu8_start_ratios(config_t& bconfig,
+                              solve_step_t const& solve_step) {
+    using FUKA_Config::DIFFROT_PARAMS;
+    auto const lambda1 = bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_LAMBDA1);
+    auto const lambda2 = bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_LAMBDA2);
+    bool const iterative_R_ratio =
+        bconfig.control(FUKA_Config::CONTROLS::ITERATIVE_RRATIO);
+    bconfig.control(FUKA_Config::CONTROLS::ITERATIVE_RRATIO) = false;
+    for (auto const& ratios : uryu8_start_ratios(bconfig)) {
+        bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_LAMBDA1) = ratios.lambda1;
+        bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_LAMBDA2) = ratios.lambda2;
+        solve_step();
+    }
+    bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_LAMBDA1) = lambda1;
+    bconfig.set_diffrot(DIFFROT_PARAMS::DIFF_LAMBDA2) = lambda2;
+    bconfig.control(FUKA_Config::CONTROLS::ITERATIVE_RRATIO) =
+        iterative_R_ratio;
+}
+
+/**
  * @brief Driver to compute a stationary solution for a given resolution
  *
  * @tparam config_t Config file type
@@ -178,7 +205,9 @@ void ns_isotropic_diff_rot_stationary_driver(config_t& bconfig,
 
     // Make sure fields needed for rotating solution are initialized before
     // opening files
-    if (!bconfig.field(FUKA_Config::BCO_FIELDS::DIFF_OMEGA))
+    bool const uniform_start =
+        !bconfig.field(FUKA_Config::BCO_FIELDS::DIFF_OMEGA);
+    if (uniform_start)
         initialize_fields_diff(bconfig);
 
     bconfig.seq_setting(FUKA_Config::SEQ_SETTINGS::FINAL_RRATIO) =
@@ -197,9 +226,8 @@ void ns_isotropic_diff_rot_stationary_driver(config_t& bconfig,
     const std::string eos_type =
         bconfig.template eos<std::string>(FUKA_Config::EOS_PARAMS::EOSTYPE);
     bool regridded = false;
-    bool solve_again = true;
-    while (solve_again) {
-        solve_again =
+    auto const solve_step = [&] {
+        bool const solve_again =
             FUKA_EOS::EOS_Function_Dispatcher::dispatch<launch_diff_rot_solver>(
                 bconfig,
                 eos_type,
@@ -209,7 +237,11 @@ void ns_isotropic_diff_rot_stationary_driver(config_t& bconfig,
                 regridded,
                 seq);
         MPI_Barrier(MPI_COMM_WORLD);
-    }
+        return solve_again;
+    };
+    if (uniform_start)
+        solve_uryu8_start_ratios(bconfig, solve_step);
+    while (solve_step()) {}
     bconfig.control(FUKA_Config::CONTROLS::SEQUENCES) = false;
 }
 

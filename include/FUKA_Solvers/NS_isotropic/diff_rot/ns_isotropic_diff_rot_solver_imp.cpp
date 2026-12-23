@@ -46,8 +46,7 @@ NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::NS_isotropic_DIFF_ROT(
     lap_wterm.set_parameters()->set_m_quant() = 1;
     lap_wterm.std_base();
 
-    law = str_tolower(bconfig.template diffrot<std::string>(
-        FUKA_Config::DIFFROT_PARAMS::DIFF_LAW));
+    law = make_rotation_law(bconfig);
 }
 
 // standardized filename for each converged dataset at the end of each stage.
@@ -57,7 +56,8 @@ std::string NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::converged_filename(
     auto res = space.get_domain(0)->get_nbr_points()(0);
     const std::string eosname{extract_eos_name(bconfig)};
     std::stringstream ss;
-    ss << "NS_ISO" << "_" << stage << "." << eosname << "." << law << ".";
+    ss << "NS_ISO" << "_" << stage << "." << eosname << "." << law->name()
+       << ".";
 
     // Add mass fixing parameter to filename
     auto default_idx = FUKA_Config::BCO_PARAMS::HC;
@@ -69,15 +69,7 @@ std::string NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::converged_filename(
             default_idx);
         ss << seq_key << "." << bconfig(default_idx) << ".";
     }
-    if (law == "keh") {
-        ss << "Ar."
-           << bconfig.template diffrot<double>(
-                  FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO)
-           << "." << "Rr."
-           << bconfig.template diffrot<double>(
-                  FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO)
-           << ".";
-    }
+    ss << law->filename_tag();
     // Omega_c keeps the two solves of an axis-ratio step (before and after
     // the grid is re-adapted) apart: the second must not reuse the first
     ss << bconfig(FUKA_Config::BCO_PARAMS::OMEGA) << ".";
@@ -91,8 +83,7 @@ void NS_isotropic_DIFF_ROT<eos_t, config_t, space_t>::solve() {
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
     this->solver_stage = FUKA_Config::STAGES::DIFF_ROT;
-    if (law == "keh")
-        keh_stage();
+    diff_rot_stage();
 
     // Barrier needed in case we need to read from the previous output
     MPI_Barrier(MPI_COMM_WORLD);

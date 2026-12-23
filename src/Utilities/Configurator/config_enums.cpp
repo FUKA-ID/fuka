@@ -284,17 +284,17 @@ const std::map<std::string, CONTROLS> MMIN_CONTROLS = {
 };
 
 const std::map<std::string, DIFFROT_PARAMS> MDIFFROT_PARAMS = {
-    {"law", DIFF_LAW},         // str differential rotation law
-    {"A_ratio", DIFF_ARATIO},  // Ratio of A to equitorial radius
-    {"R_ratio", DIFF_RRATIO},  // Ratio of the polar to equitorial radius
-    {"q", DIFF_Q},  // q parameter in various differential rotation laws
-    {"p", DIFF_P},  // p parameter in various differential rotation laws
-    {"lambda1", DIFF_LAMBDA1},  // Parameter in various laws
-    {"lambda2", DIFF_LAMBDA2},  // Parameter in various laws
+    {"law", DIFF_LAW},          // str differential rotation law
+    {"A_ratio", DIFF_ARATIO},   // Ratio of A to equitorial radius
+    {"R_ratio", DIFF_RRATIO},   // Ratio of the polar to equitorial radius
+    {"q", DIFF_Q},              // Exponent q of the uryu8 law
+    {"p", DIFF_P},              // Exponent p of the uryu8 law
+    {"lambda1", DIFF_LAMBDA1},  // Omega_max / Omega_c of the uryu8 law
+    {"lambda2", DIFF_LAMBDA2},  // Omega_eq / Omega_c of the uryu8 law
     {"MC_gamma", MC_GAMMA},     // Gamma parameter for the MC law
     {"MC_beta", MC_BETA},       // Beta parameter for the MC law
-    {"A", DIFF_A},              // Parameter in various laws
-    {"B", DIFF_B},              // Parameter in various laws
+    {"A", DIFF_A},              // Length scale A of the solution (uryu8)
+    {"B", DIFF_B},              // Length scale B of the solution (uryu8)
 };
 const std::map<std::string, META_PARAMS> MMETA_PARAMS = {
     {"fuka_version", FUKA_VERSION},

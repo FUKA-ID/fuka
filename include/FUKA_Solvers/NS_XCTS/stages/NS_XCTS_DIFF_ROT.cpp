@@ -1,7 +1,7 @@
 /**
  * @file NS_XCTS_DIFF_ROT.cpp
  * @author Samuel Tootle
- * @brief NS_XCTS DIFF_ROT stage: differentially rotating star (KEH law).
+ * @brief NS_XCTS DIFF_ROT stage: differentially rotating star.
  * @date 2026-12-08
  *
  * @copyright Copyright (c) 2026, GNU General Public Licensev3
@@ -27,7 +27,7 @@ NS_XCTS_DIFF_ROT<eos_t>::NS_XCTS_DIFF_ROT(base_config_t* config_,
     }
     reload();
     initialize_EOS(*this);
-    initialize_diffrot_params();
+    law = make_rotation_law(*bconfig);
 
     if (rank == 0) {
         std::cout << *seq << std::endl;
@@ -45,7 +45,7 @@ std::string NS_XCTS_DIFF_ROT<eos_t>::converged_filename(
         ss << "_" << stage << ".";
     else
         ss << ".";
-    ss << eosname << "." << law << ".";
+    ss << eosname << "." << law->name() << ".";
 
     // Add mass fixing parameter to filename
     auto default_idx = FUKA_Config::BCO_PARAMS::MADM;
@@ -58,16 +58,7 @@ std::string NS_XCTS_DIFF_ROT<eos_t>::converged_filename(
         ss << seq_key << "." << (*bconfig)(default_idx) << ".";
     }
 
-    if (law == "keh") {
-        ss << "Ar."
-           << (*bconfig).template diffrot<double>(
-                  FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO)
-           << "."
-           << "Rr."
-           << (*bconfig).template diffrot<double>(
-                  FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO)
-           << ".";
-    }
+    ss << law->filename_tag();
     ss << shells_resolution_tag(
         int((*bconfig)(FUKA_Config::BCO_PARAMS::NSHELLS)),
         int((*bconfig)(FUKA_Config::BCO_PARAMS::BCO_RES)));
@@ -76,33 +67,10 @@ std::string NS_XCTS_DIFF_ROT<eos_t>::converged_filename(
 
 template <class eos_t>
 void NS_XCTS_DIFF_ROT<eos_t>::setup_syst() {
-    initialize_diffrot_params();
+    law = make_rotation_law(*bconfig);
     // Update vector fields
     update_fields_co(*cfields, *coord_vectors, {}, 0.);
 
-    // Initialize KEH parameters
-    auto adpt_dom = space->get_domain(1);
-    double R0 = adpt_dom->get_radius()(*pos_eq);
-    double Rp = adpt_dom->get_radius()(*pos_pole);
-
-    auto& diffAratio = diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO];
-    auto& diffRratio = diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO];
-    diffA = diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO] * R0;
-    bconfig->set(FUKA_Config::BCO_PARAMS::RMID) = R0;
-    std::string firstint{
-        "firstint = (H + log(N) - log(W)) - 0.5 * j^2 / diffA^2"};
-
-    if (rank == 0) {
-        std::cout << "###################################" << std::endl
-                  << "Differential Rotating models (KEH)" << std::endl
-                  << firstint << std::endl
-                  << "Fixed A / R0: " << diffAratio << std::endl
-                  << "Fixed Rp / Re: " << diffRratio << std::endl
-                  << "Initial Rp/Re: " << Rp / R0 << "\n"
-                  << "Initial R0: " << R0 << std::endl
-                  << "###################################"
-                  << "\n\n";
-    }
     // Setup System of equations
     syst = std::make_unique<System_of_eqs>(*space);
     syst->add_var("H", *logh);
@@ -117,24 +85,7 @@ void NS_XCTS_DIFF_ROT<eos_t>::setup_syst() {
         syst->add_cst("hc", (*bconfig)(FUKA_Config::BCO_PARAMS::HC));
     }
 
-    // Utility field
-    syst->add_cst("one", *ones);
-
-    // KEH Constants
-    syst->add_cst("diffAratio",
-                  diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO]);
-    syst->add_cst("Rratio",
-                  diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO]);
-
-    // KEH vars
-    syst->add_var("diffA", diffA);
-    syst->add_var("omec", (*bconfig)(FUKA_Config::BCO_PARAMS::OMEGA));
-    syst->add_var("R0", (*bconfig)(FUKA_Config::BCO_PARAMS::RMID));
     syst->add_var("Omega", *diff_omega);
-
-    // KEH Definitions
-    syst->add_def("diffAField = one * diffA");
-    syst->add_def("r = multr(one)");
 
     syst->add_def("omega^i = bet^i + Omega * mg^i");
     syst->add_def("U^i = omega^i / N");
@@ -142,7 +93,11 @@ void NS_XCTS_DIFF_ROT<eos_t>::setup_syst() {
     syst->add_def("Wsquare = 1. / (1. - Usquare)");
     syst->add_def("W = sqrt(Wsquare)");
     syst->add_def("j = P^4 * Wsquare * f_ij * U^i * mg^j / N");
-    syst->add_def("omelaw = omec - j / diffA^2");
+    law->add_definitions(*syst,
+                         (*bconfig)(FUKA_Config::BCO_PARAMS::OMEGA),
+                         (*bconfig)(FUKA_Config::BCO_PARAMS::RMID));
+    if (rank == 0)
+        law->print_setup(std::cout);
 
     for (int d = 0; d < ndom; d++) {
         if (d <= 1) {
@@ -167,7 +122,7 @@ void NS_XCTS_DIFF_ROT<eos_t>::setup_syst() {
                 "ptilde^i");
 
             syst->add_def(d, "intMb = P^6 * rho(h) * W");
-            syst->add_def(d, firstint.c_str());
+            syst->add_def(d, law->first_integral().c_str());
             syst->add_eq_full(d, "Omega - omelaw = 0");
         } else {
             // outside the matter is absent and the sources are zero
@@ -191,11 +146,7 @@ void NS_XCTS_DIFF_ROT<eos_t>::setup_syst() {
     for (int d = 3; d < ndom; d++)
         syst->add_eq_full(d, "Omega = 0");
 
-    // Enforce Differential rotation parameters at the origin,
-    // equator, and pole.
-    syst->add_eq_val(0, "diffAField/R0 - diffAratio", *pos_origin);
-    syst->add_eq_val(1, "r/R0 - 1", *pos_eq);
-    syst->add_eq_val(1, "r/R0 - Rratio", *pos_pole);
+    law->add_closing_equations(*syst);
 
     // add the constraint equations and demand continuity
     // of their normal derivative across domain boundaries
@@ -308,14 +259,15 @@ void NS_XCTS_DIFF_ROT<eos_t>::print_diagnostics(const int ite,
               << FORMAT << "Chi: " << J / d.Madm / d.Madm << " ["
               << (*bconfig)(FUKA_Config::BCO_PARAMS::CHI) << "]\n"
               << FORMAT << "Omega: " << (*bconfig)(FUKA_Config::OMEGA)
-              << std::endl
-              << FORMAT << "diff_A: " << diffA << std::endl;
+              << std::endl;
+    law->print_scales(std::cout);
     std::cout.flags(f);
     std::cout << "=======================================" << "\n\n";
 }
 
 template <class eos_t>
 void NS_XCTS_DIFF_ROT<eos_t>::update_config_quantities() {
+    save_rotation_law_scales(*law, *bconfig);
     auto const d = diagnostics();
     double const Madm = d.Madm;
     double const baryonic_mass = d.Mb;
@@ -359,51 +311,5 @@ void NS_XCTS_DIFF_ROT<eos_t>::update_config_quantities() {
     }
     bconfig->set(FUKA_Config::BCO_PARAMS::QLMADM) =
         bconfig->set(FUKA_Config::BCO_PARAMS::MADM);
-}
-
-template <class eos_t>
-void NS_XCTS_DIFF_ROT<eos_t>::initialize_diffrot_params() {
-    law = [&]() -> std::string {
-        auto v = (*bconfig).template diffrot<std::string>(
-            FUKA_Config::DIFFROT_PARAMS::DIFF_LAW);
-        return str_tolower(v);
-    }();
-    if (law == "keh") {
-        diffrot_params.fill(false);
-        diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO] =
-            (*bconfig).template diffrot<double>(
-                FUKA_Config::DIFFROT_PARAMS::DIFF_ARATIO);
-        diffrot_params[FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO] =
-            (*bconfig).template diffrot<double>(
-                FUKA_Config::DIFFROT_PARAMS::DIFF_RRATIO);
-    }
-}
-
-template <class eos_t>
-void NS_XCTS_DIFF_ROT<eos_t>::initialize_support_containers() {
-    NS_XCTS_base::initialize_support_containers();
-
-    pos_origin =
-        std::make_unique<Index>(space->get_domain(0)->get_nbr_points());
-    auto npts = space->get_domain(surface_dom)->get_nbr_points();
-    pos_eq = std::make_unique<Index>(npts);
-    pos_eq->set(0) = npts(0) - 1;  // outer radius
-    pos_eq->set(1) = npts(1) - 1;  // equator
-
-    pos_pole = std::make_unique<Index>(npts);
-    pos_pole->set(0) = npts(0) - 1;  // outer radius
-
-    ones = std::make_unique<Scalar>(*space);
-    *ones = 1.;
-    ones->std_base();
-}
-
-template <class eos_t>
-void NS_XCTS_DIFF_ROT<eos_t>::reset_all_ptrs() {
-    ones.reset(nullptr);
-    pos_origin.reset(nullptr);
-    pos_eq.reset(nullptr);
-    pos_pole.reset(nullptr);
-    NS_XCTS_base::reset_all_ptrs();
 }
 }  // namespace Kadath::FUKA_Solvers

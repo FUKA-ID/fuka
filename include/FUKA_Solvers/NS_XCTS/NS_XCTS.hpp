@@ -12,7 +12,6 @@
  * https://arxiv.org/abs/2103.09911
  */
 #pragma once
-#include <array>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -27,6 +26,7 @@
 #include "FUKA_Solvers/FUKA_XCTS_Solver_base.hpp"
 #include "FUKA_Solvers/utilities/refinement/sampled_constraints.hpp"
 #include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
+#include "FUKA_Solvers/utilities/rotation_law/rotation_law.hpp"
 #include "FUKA_Solvers/utilities/sequences/ns_sequence.hpp"
 #include "FUKA_Solvers/utilities/sequences/parameter_sequence.hpp"
 #include "bco_utilities.hpp"
@@ -274,28 +274,14 @@ struct NS_XCTS_UNIFORM_ROT : NS_XCTS_base {
 };
 
 /**
- * @brief DIFF_ROT stage: differentially rotating star (KEH law, A / R_eq and
- * R_pole / R_eq fixed), mass fixed by the sequence.
+ * @brief DIFF_ROT stage: differentially rotating star (rotation law of the
+ * config and R_pole / R_eq fixed), mass fixed by the sequence.
  * @tparam eos_t EOS type
  */
 template <class eos_t>
 struct NS_XCTS_DIFF_ROT : NS_XCTS_base {
-    using diffparams_t =
-        std::array<double, FUKA_Config::DIFFROT_PARAMS::NUM_DIFFROT_PARAMS>;
-    /// Differential rotation parameters of the config.
-    internal_variable(diffparams_t, diffrot_params);
-    /// Constant field 1 (support of the KEH equations).
-    ptr_data_member(Kadath::Scalar, ones, unique);
-    /// Collocation point (0, 0, 0) of the nucleus: the centre of the star.
-    ptr_data_member(Kadath::Index, pos_origin, unique);
-    /// Collocation point on the stellar surface at the equator.
-    ptr_data_member(Kadath::Index, pos_eq, unique);
-    /// Collocation point on the stellar surface at the pole.
-    ptr_data_member(Kadath::Index, pos_pole, unique);
-    /// KEH parameter A (A / R_eq times the equatorial radius).
-    internal_variable(double, diffA);
-    /// Rotation law (lower case).
-    internal_variable(std::string, law);
+    /// Rotation law of the config; holds unknowns of the system.
+    ptr_data_member(Rotation_law, law, unique);
 
    public:
     /**
@@ -315,22 +301,17 @@ struct NS_XCTS_DIFF_ROT : NS_XCTS_base {
 
     void syst_init() override;
     void setup_syst() override;
-    /// `NS_DIFF_ROT.<eos>.<law>.<mass key>.<mass>[.Ar.<A ratio>.Rr.<R
-    /// ratio>].s<NSHELLS>.r<BCO_RES>`
+    /// `NS_DIFF_ROT.<eos>.<law>.<mass key>.<mass>.<parameters of the
+    /// law>.s<NSHELLS>.r<BCO_RES>`
     std::string converged_filename(const std::string stage) const override;
-    void reset_all_ptrs() override;
 
    protected:
-    void initialize_support_containers() override;
     void print_diagnostics(const int ite, const double conv) const override;
     void update_config_quantities() override;
 
     [[nodiscard]] eos_function_t constraint_eos_function() const override {
         return &eos_density_pressure<eos_t>;
     }
-
-   private:
-    void initialize_diffrot_params();
 };
 
 /** @}*/
