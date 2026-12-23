@@ -162,7 +162,7 @@ Space_bin_bh::Space_bin_bh (Space_bin_bh const & sp) {
   const Domain_shell_inner_homothetic* sp_pinner_2 = dynamic_cast<const Domain_shell_inner_homothetic*> (sp.get_domain(BH2+2)) ;
   domains[BH2+2] = new Domain_shell_inner_homothetic(*this, *sp_pinner_2) ;
 
-  for(int i = 0; i < n_shells1; ++i) {
+  for(int i = 0; i < n_shells2; ++i) {
     const Domain_shell* d_shell = dynamic_cast<const Domain_shell*> (sp.get_domain(BH2+3+i)) ;
     domains[BH2+3+i] = new Domain_shell(*d_shell, true);
   } 
