@@ -95,7 +95,7 @@ ends all ranks through `MPI_Abort` with `EXIT_FAILURE`, so no rank is left waiti
 for binaries its companions' shell counts, match. Solutions of the eccentricity
 reduction stage (`ecc_red`) also carry the orbit, `.q<q>.o<ecc_omega>.a<adot>.r<res>`. This stage is always solved, never
 reused, with the `adot` and `ecc_omega` of the config file even when an earlier stage is reused (3.5PN estimates if one of
-them is not set or `use_pn` is on).
+them is not set or `use_pn` is on, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`).
 6. Unit tests: `codes/tests/fuka_solvers` (solver utilities and refinement layouts) and `codes/tests/newton_sparse`
 (sparse Newton solvers), each with a README.
 

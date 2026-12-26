@@ -311,7 +311,7 @@ This results in the converged dataset of `BHNS_ECC_RED.togashi.35.0.0.52.3.6.q0.
 The hydro fields are simply rescaled to enforce the
 specified baryonic mass, but the fluid is not in hydrostatic equilibrium
 2. `BHNS_TOTAL_BC.`: this is the quasi-equilibrium solution in hydrostatic equilibrium with the ADM linear momenta and the orbital frequency being fixed by the force-balance equation for the NS and varying the COM
-3. `BHNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates based on the COM obtained in the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
+3. `BHNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates matched to the ADM angular momentum of the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
 
 We can of course verify that the ID matches our expectation using
 
@@ -447,7 +447,8 @@ resolution cannot be increased: a run whose resolution is below `res` stops with
 
 ## Eccentricity Reduction
 
-Using either 3.5PN estimates or, in the case of iterative eccentricity reduction,
+Using either 3.5PN estimates (with spin-orbit and spin-spin terms, matched to the ADM angular momentum of the previous
+stage, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) or, in the case of iterative eccentricity reduction,
 `ecc_omega` and `adot` from the config file,
 a final stage of matter rescaling is performed based on the changes introduced by
 `ecc_omega` and `adot`.  This is the recommended

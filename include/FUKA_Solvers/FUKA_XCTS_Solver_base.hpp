@@ -367,8 +367,7 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
     /**
      * @brief Reload a converged solution of the current stage if one exists
      * and RESOLVE is off. The eccentricity reduction (ECC_RED) is always
-     * solved: its orbit, part of the file name, can be a PN estimate that is
-     * only made in the stage's setup.
+     * solved, whatever orbit an existing solution has.
      *
      * @return true if the solution was reloaded (no solve needed)
      */

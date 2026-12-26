@@ -33,7 +33,8 @@ when it pairs files. A v3 tree therefore has no partner in a v2.x reference. To 
 2. Check the new tree against the v2.4.5 reference with the one-off name mapping:
    `python3 compare_ci_runs.py CIs <v2.4.5_tree> --map-v2 --out v3_vs_v2.4.5.md`.
    Every pair must be `ok`, except the solutions whose change the 3.0.0 release notes document (e.g. stars solved
-   at a single resolution, whose outer radius is now fitted at the golden ratio; the BHNS companion radii; `comy` of ECC_RED solutions,
+   at a single resolution, whose outer radius is now fitted at the golden ratio; the BHNS companion radii; `ecc_omega`, `adot` and
+   the quantities that follow from them in ECC_RED solutions, whose PN estimate is new; `comy` of ECC_RED solutions,
    now the centre of mass; stars near or above `M_TOV`): check each such row against the documented size of the
    change. A row "no reference" or "missing in the new tree" is a solution only one version
    writes (e.g. a stage or resolution step that was added or removed), a row "missing in the new file" a parameter

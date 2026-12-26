@@ -17,7 +17,8 @@ part of this release.)
 * An exporter-only library for evolution codes and the Python readers (no MPI, ScaLAPACK or MUMPS).
 * Errors end a run with one message and a non-zero exit code on every rank.
 * Binaries: the eccentricity-reduction expansion is centred on the centre of mass, and every exporter puts the
-  evolution origin there.
+  evolution origin there. The default orbit of the eccentricity reduction is a 3.5PN estimate with spins, matched to
+  the ADM angular momentum of the quasi-equilibrium solution.
 
 ### Upgrading from v2.4
 1. **Rebuild the library first, then every code.** The codes load the library's build record
@@ -72,6 +73,7 @@ part of this release.)
      mass_fixing)`; `solve_NS_ISO_from_XCTS_config` -> `NS_XCTS_setup_from_isotropic`
    * `bco_utils::print_constant_space_resolution` -> `bco_utils::print_space_resolution`; the unused
      `bco_utils::set_arb_bounds` and `bco_utils::gen_shell_bound_radius` are removed (use `set_arb_boundsv3`)
+   * `bco_utils::KadathPNOrbitalParams` is removed: use `bco_utils::pn_orbit` (`pn_orbit.hpp`)
    * NS_isotropic: `Solver`, `ns_isotropic_*_solver` -> `NS_isotropic_base`, `NS_isotropic_NOROT`,
      `NS_isotropic_UNIFORM_ROT`, `NS_isotropic_DIFF_ROT`; functors `launch_uniform_rot_solver`,
      `launch_diff_rot_solver`; drivers and solvers return `void` and throw (no `int` status codes)
@@ -189,7 +191,7 @@ part of this release.)
   `FUKA_Solvers/utilities/refinement/*`, `FUKA_Solvers/utilities/solver/{fuka_main,collective_error,
   isolated_solution,solution_snapshot}.hpp` and `FUKA_Solvers/utilities/sequences/sequence_config.hpp`. New EOS function
   `EOS<...>::rho_max()` (largest density of the EOS, `FUKA_EOS_Wrapper.hh`).
-* Unit tests of the solver utilities and the refinement layouts in `codes/tests/fuka_solvers`.
+* Unit tests of the solver utilities, the refinement layouts and the PN orbit in `codes/tests/fuka_solvers`.
 * **Faster point evaluation** (`Base_spectral::summation`, used by `Scalar::val_point`, the exporters, the Python
   readers and solution import): no index bookkeeping or coefficient copies, and the 1d basis values at a point are
   cached per thread. Same operations in the same order, so the results are bit-identical; the exporters run 6-8
@@ -268,6 +270,13 @@ part of this release.)
     * BNS with unequal stars: each star's stored radii (`rin`, `rmid`) are its own. v2.4 binary files recorded the
       second star's radii under the first star and kept the second star's setup radii, and `initbin.info` stored `q`
       as m2 / m1 (the solution and the file names were not affected).
+* **PN orbit of the eccentricity reduction.** The estimates of `ecc_omega` and `adot`, used when one of them is not set
+  or `use_pn` is on, are 3.5PN with spin-orbit, spin-squared and cubic-in-spin terms (before: the frequency to 3PN and
+  the radial velocity to relative 1PN, without spins). They are evaluated at the separation that reproduces the ADM
+  angular momentum of the preceding stage instead of the coordinate distance, once per run. ECC_RED solutions with
+  estimated orbits therefore have another `ecc_omega` and `adot` than in v2.x; a given pair is used as before.
+  `global_omega` of a new setup starts from the same formula at `distance`. The estimate is a start value and does not
+  replace iterative eccentricity reduction. See `include/FUKA_Solvers/utilities/pn_orbit_theory.md`.
 * **Centre of mass in eccentricity reduction.** The radial expansion `adot * r` is now measured from the centre of
   mass `(-com, comy)` instead of its mirror image `(-com, -comy)`. ECC_RED solutions have the same spacetime (fields
   agree within the solver tolerance; `com` changes at order `adot^2`), but the stored `comy` moves by about
@@ -293,6 +302,13 @@ part of this release.)
   matches the solver (`E = W^2 p h - p delta` in the rescaled variables).
 
 ### Bug Fixes
+* `-f`, `x f`, `n f` and `f / x` of a field `f` whose derivatives were already computed kept the derivatives of `f`, so
+  a later derivative of the scaled field was wrong.
+* Copying a `Space_bin_bh` with different numbers of shells around the two holes left domains uninitialised or
+  crashed.
+* Boosted NS stage: the source of the lapse equation had one pressure term too many (`4 p` instead of `3 p` in the
+  stress trace), which lowered the central lapse of a 1.4 solar mass star by 2.7 % and raised its Komar mass by 4 %.
+  Boosted stars are only used for the initial guess of binaries.
 * Boosted NS stage (BNS companion stars): the unknown `Hscale` was not initialized, so every rank started
   Newton from its own value, and runs over several nodes could hang. It now starts at 0. The parallel Newton solver
   also compares the residual of every equation across ranks at each iteration and stops with a report of the
@@ -341,8 +357,9 @@ part of this release.)
   `codes/tests/fuka_solvers`; the FUKA README sections on errors, Newton solvers / memory / number of nodes and
   refinement; `installation.md` sections on MUMPS, FFTW plans, the exporter-only library and `CMakeLocal.cmake`.
 * Implementation references: `include/Linear_solvers/newton_solvers_theory.md` (Newton, MUMPS, Newton-Krylov),
-  `include/FUKA_Solvers/utilities/grid_layout_theory.md` (domains, orders, regrids, stars above `M_TOV`) and
-  `include/FUKA_Solvers/utilities/refinement_theory.md` (adaptive refinement).
+  `include/FUKA_Solvers/utilities/grid_layout_theory.md` (domains, orders, regrids, stars above `M_TOV`),
+  `include/FUKA_Solvers/utilities/refinement_theory.md` (adaptive refinement) and
+  `include/FUKA_Solvers/utilities/pn_orbit_theory.md` (PN orbit of the eccentricity reduction).
 
 ### Known limitations
 * A rotating star very close to the maximum mass for its spin may converge at one resolution and not the next: the

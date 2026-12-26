@@ -15,6 +15,7 @@ executable that prints `PASS` / `FAIL` per check and returns 0 on success and 1 
 | `test_bin_ns_layout` | any | the same for `Space_bin_ns` (with and without shells inside a star), adapted surfaces, the initial binary layout from isolated stars, binary configs keeping the stars' shell counts |
 | `test_bco_sequence` | 1 | mass and spin fixing values of compact objects (`bco_sequence.hpp`): BH and NS defaults, `<key>_fixed` entries, a mass or spin fixed twice or not at all, binary companions, a sequence converted from `Parameter_sequence` and its printout |
 | `test_scaled_derivatives` | 1 | derivatives of `-f`, `x f`, `n f` and `f / x` (constant factor) taken after those of `f`: the scaled field must not keep the derivatives of `f` |
+| `test_pn_orbit` | 1 | PN orbit of a binary (`pn_orbit.hpp`): reference values, leading orders, exchange of the objects, scaling with the mass, separation matched to an ADM angular momentum (theory: `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) |
 | `test_bhns_layout` | any | the same for `Space_bhns`, including the star nucleus following its adapted pair |
 
 ## Build and run
@@ -27,6 +28,7 @@ mpirun -np 1 ./test_refinement_layout
 mpirun -np 1 ./test_tov_setup
 mpirun -np 1 ./test_bco_sequence
 mpirun -np 1 ./test_scaled_derivatives
+mpirun -np 1 ./test_pn_orbit
 for t in test_solution_snapshot test_collective_errors test_bin_bh_layout test_bin_ns_layout test_bhns_layout; do
     mpirun -np 2 ./$t
 done

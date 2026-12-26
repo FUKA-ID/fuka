@@ -381,8 +381,8 @@ convergence is obtained, if at all.  Additionally, the quasi-equilibrium equatio
  stage to allow all the fields to converge to a reasonable initial solution.
 
 After this initial solution is obtained, the orbital frequency is no longer fixed and the `TOTAL_BC` stage is rerun with the
-quasi-equilibrium constraint.  This is also done to ensure an accurate `COM` is found before obtaining 3.5PN estimates of the
-`global_omega` and `adot` within the `ECC_RED` stage.
+quasi-equilibrium constraint.  This is also done to ensure an accurate `COM` is found and because the 3.5PN estimates of
+`ecc_omega` and `adot` within the `ECC_RED` stage are matched to the ADM angular momentum of this solution.
 
 ## ECC_RED Stage
 
@@ -390,8 +390,13 @@ In this stage `global_omega` and `adot` are fixed to generate a less eccentric b
 approximation. After an initial 3.5PN estimate
 binary has been created, two new parameters appear called `ecc_omega` and `adot`.
 
-- In the event `ecc_omega` or `adot` are not present in the config file, 3.5PN estimates will always be used
-- In the event the control `use_pn` is set to `on`, the values for `ecc_omega` and `adot` will **ALWAYS** be overwritten
+- In the event `ecc_omega` or `adot` are not present in the config file, 3.5PN estimates (with spin-orbit and spin-spin
+  terms) will always be used for both, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`
+- In the event the control `use_pn` is set to `on`, the values for `ecc_omega` and `adot` will **ALWAYS** be overwritten,
+  once per run
+- The estimates are saved in the config file: a run started from an `ECC_RED` solution keeps them unless `use_pn` is `on`
+- The stage is always solved, also when the output directory has an `ECC_RED` solution. The orbit is part of the file
+  name, so a solution with another orbit is kept; one with the same orbit is replaced
 - In the event `ecc_omega` and `adot` are both set and `use_pn` is set to `off`, these parameters will only be used in the
 `ecc_red` stage regardless of whether previous stages are run, or reused, that change `global_omega`
   - For an example, say one wanted to generate initial data using configurations and eccentricity reduction parameters from

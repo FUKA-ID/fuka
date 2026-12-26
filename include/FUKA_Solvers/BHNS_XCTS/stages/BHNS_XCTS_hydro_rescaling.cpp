@@ -41,13 +41,6 @@ void BHNS_XCTS<eos_t>::setup_hydro_rescaling_syst() {
                   << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO2)
                   << " and q = " << cfg(FUKA_Config::BIN_PARAMS::Q) << '\n'
                   << std::string(42, '#') << std::endl;
-    if (ecc_red)
-        binary_syst::set_ecc_red_orbit(cfg,
-                                       rank,
-                                       cfg(FUKA_Config::BCO_PARAMS::MADM,
-                                           FUKA_Config::NODES::BCO1),
-                                       cfg(FUKA_Config::BCO_PARAMS::MCH,
-                                           FUKA_Config::NODES::BCO2));
 
     // the center of mass starts on the x axis
     if (std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::COMY)))

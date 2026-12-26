@@ -39,6 +39,8 @@ have new names. Read the upgrade list in the [release notes](RELEASE_NOTES.MD) b
 4. Converged solutions are named `...s<nshells>.r<res>` (isolated objects) and `...q<q>.r<res>` (binaries;
    `...q<q>.o<ecc_omega>.a<adot>.r<res>` after the eccentricity reduction, which is always solved); solutions of v2.x are
    not found by name and are solved again once.
+   Without a given `ecc_omega` and `adot`, the eccentricity reduction uses a 3.5PN orbit with spins, matched to the ADM
+   angular momentum of the quasi-equilibrium solution.
 5. Errors end a code with one `Error: ...` line and `EXIT_FAILURE` on every rank.
 6. A star above 0.99 of the maximum TOV mass is set up below that mass and raised to its target in the last stage;
    its final resolution is at least 11.
@@ -50,8 +52,9 @@ have new names. Read the upgrade list in the [release notes](RELEASE_NOTES.MD) b
 9. Codes built against FUKA can test `FUKA_VERSION_MAJOR`, `FUKA_VERSION_MINOR` and `FUKA_VERSION_PATCH`
    (`#if defined(FUKA_VERSION_MAJOR) && FUKA_VERSION_MAJOR >= 3`).
 10. Implementation references: [Newton solvers](include/Linear_solvers/newton_solvers_theory.md),
-   [grid layout](include/FUKA_Solvers/utilities/grid_layout_theory.md) and
-   [adaptive refinement](include/FUKA_Solvers/utilities/refinement_theory.md).
+   [grid layout](include/FUKA_Solvers/utilities/grid_layout_theory.md),
+   [adaptive refinement](include/FUKA_Solvers/utilities/refinement_theory.md) and
+   [PN orbit of the eccentricity reduction](include/FUKA_Solvers/utilities/pn_orbit_theory.md).
 
 ## FUKAv2.4 Notes:
 1. The solution INFO file for new solutions now contains a `metadata`

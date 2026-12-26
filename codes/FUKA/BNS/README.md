@@ -316,7 +316,7 @@ This results in the converged dataset of `BNS_ECC_RED.togashi.30.2.0.0.52.3.6.q0
 specified baryonic mass, but the fluid is not in hydrostatic equilibrium
 2. `BNS_TOTAL.`: this is the solution in complete hydrostatic equilibrium with the ADM linear momenta and the orbital frequency being fixed by the force-balance equations for each NS
 3. `BNS_TOTAL_BC.`: is the iterative solution such that the orbital frequency is set to a constant and the remaining linear momenta are driven to zero by varying the COM. In this stage, the fluid deviates from hydrostatic equilibrium since the orbital frequency is a constant
-4. `BNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates based on the COM obtained in the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
+4. `BNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates matched to the ADM angular momentum of the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
 
 We can of course verify that the ID matches our expectation using
 
@@ -457,6 +457,8 @@ The output file from this stage, `BNS_TOTAL_BC.`, can be discarded when no longe
 
 ## Eccentricity Reduction
 
-Using either 3.5PN estimates or, in the case of iterative eccentricity reduction, `ecc_omega` and `adot` from the config file,
+Using either 3.5PN estimates (with spin-orbit and spin-spin terms, matched to the ADM angular momentum of the previous
+stage, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) or, in the case of iterative eccentricity reduction,
+`ecc_omega` and `adot` from the config file,
 a final stage of matter rescaling is performed based on the changes introduced by `ecc_omega` and `adot`.  This is the recommended
 solution to use for evolutions and it is stored with a filename title of `BNS_ECC_RED.*<info/dat>`

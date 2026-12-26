@@ -137,6 +137,13 @@ struct Asymptotic_diagnostics {
     double Mk;    ///< Komar mass
 };
 
+/// Angular momenta of a binary system.
+struct Angular_momenta {
+    double Jadm;  ///< ADM angular momentum
+    double S1;    ///< quasi-local spin of the first companion
+    double S2;    ///< quasi-local spin of the second companion
+};
+
 /// Quantities of a black hole on its horizon.
 struct Hole_diagnostics {
     double Mirr;  ///< irreducible mass
@@ -227,6 +234,7 @@ struct FUKA_XCTS_Binary_base
     using solver_base_t::outputdir;
     using solver_base_t::rank;
     using solver_base_t::resolution;
+    using solver_base_t::solver_stage;
     using solver_base_t::space;
     using solver_base_t::syst;
 
@@ -264,6 +272,19 @@ struct FUKA_XCTS_Binary_base
     [[nodiscard]] static std::array<bool, 2> holes(space_t const& s) {
         auto const c = refinement::companions(s);
         return {c[0].hole, c[1].hole};
+    }
+
+    /// Masses of the companions: Christodoulou mass of a hole, ADM mass at
+    /// infinite separation of a star.
+    [[nodiscard]] std::array<double, 2> companion_masses() const {
+        auto const h = holes(*space);
+        auto const mass = [&](int const c, FUKA_Config::NODES const bco) {
+            return (*bconfig)(h[c] ? FUKA_Config::BCO_PARAMS::MCH
+                                   : FUKA_Config::BCO_PARAMS::MADM,
+                              bco);
+        };
+        return {mass(0, FUKA_Config::NODES::BCO1),
+                mass(1, FUKA_Config::NODES::BCO2)};
     }
 
     /// Read the space from an open solution file.
@@ -365,6 +386,124 @@ struct FUKA_XCTS_Binary_base
                 surface_integral("intPz", outer, OUTER_BC),
                 surface_integral("intMadm", outer, OUTER_BC),
                 surface_integral("intMk", outer, OUTER_BC)};
+    }
+
+    /**
+     * @brief Total and spin angular momenta of the loaded solution, whatever
+     * its stage. The coordinate fields must be up to date.
+     * @return ADM angular momentum, quasi-local spins on the horizon of a hole
+     * or just outside a star
+     */
+    [[nodiscard]] Angular_momenta measure_angular_momenta() const {
+        System_of_eqs measured(*space, 0, ndom - 1);
+        fmet->set_system(measured, "f");
+        measured.add_cst("4piG", (*bconfig)(FUKA_Config::BIN_PARAMS::QPIG));
+        binary_syst::add_coordinate_fields(measured, *coord_vectors);
+        measured.add_cst("P", *conformal_factor);
+        measured.add_cst("N", *lapse);
+        measured.add_cst("bet", *shift);
+        binary_syst::add_metric_defs(measured);
+
+        auto const integral =
+            [&](char const* def, int const dom, int const bc) {
+                Val_domain integrand(measured.give_val_def(def)()(dom));
+                return space->get_domain(dom)->integ(integrand, bc);
+            };
+        auto const spin_boundary = [](refinement::Companion_domains const& c) {
+            return c.hole ? INNER_BC : OUTER_BC;
+        };
+        auto const [c1, c2] = refinement::companions(*space);
+        // arXiv:2103.09911 eq. (28)
+        measured.add_def(c1.surface + 1,
+                         "intS1 = A_ij * mm^i * sm^j / 2. / 4piG");
+        measured.add_def(c2.surface + 1,
+                         "intS2 = A_ij * mp^i * sp^j / 2. / 4piG");
+        // rotation about the center of mass (-xaxis, yaxis)
+        auto const shift_of = [&](FUKA_Config::BIN_PARAMS const axis) {
+            double const value = bconfig->set(axis);
+            return std::isnan(value) ? 0. : value;
+        };
+        measured.add_cst("xaxis", shift_of(FUKA_Config::BIN_PARAMS::COM));
+        measured.add_cst("yaxis", shift_of(FUKA_Config::BIN_PARAMS::COMY));
+        measured.add_def("Morb^i = mg^i + xaxis * ey^i + yaxis * ex^i");
+        // arXiv:2103.09911 eq. (25)
+        measured.add_def(ndom - 1,
+                         "intJ = multr(A_ij * Morb^i * einf^j) / 2. / 4piG");
+        return {integral("intJ", ndom - 1, OUTER_BC),
+                integral("intS1", c1.surface + 1, spin_boundary(c1)),
+                integral("intS2", c2.surface + 1, spin_boundary(c2))};
+    }
+
+    /**
+     * @brief PN estimate of ECC_OMEGA and ADOT: the 3.5PN orbit at the
+     * separation that reproduces the ADM angular momentum of the loaded
+     * solution (bco_utils::pn_matched_separation), with its quasi-local spins.
+     * For the initial guess, or without such a separation, the orbit at the
+     * coordinate distance. Every rank gets the values of rank 0. Collective.
+     */
+    void estimate_ecc_red_orbit() {
+        update_coordinate_fields();
+        auto& cfg = *bconfig;
+        auto const [M1, M2] = companion_masses();
+        double const distance = cfg(FUKA_Config::BIN_PARAMS::DIST);
+        auto pn = configured_pn_binary(cfg, M1, M2);
+        std::optional<double> matched;
+        bool const is_guess = fs::path(cfg.config_filename()).stem() ==
+                              binary_guess_name;
+        if (!is_guess) {
+            auto const [J, S1, S2] = measure_angular_momenta();
+            pn.chi1 = S1 / (M1 * M1);
+            pn.chi2 = S2 / (M2 * M2);
+            matched = bco_utils::pn_matched_separation(
+                pn,
+                J,
+                cfg.set(FUKA_Config::BIN_PARAMS::GOMEGA),
+                distance);
+        }
+        double const separation = matched.value_or(distance);
+        auto const orbit = bco_utils::pn_orbit(pn, separation);
+        // the radial velocity is adot times the coordinate position:
+        // pn_orbit_theory.md eq. (4)
+        std::array<double, 2> estimate{orbit.omega, orbit.drdt / distance};
+        // every rank solves for the same orbit and forms the same file name
+        MPI_Bcast(estimate.data(), 2, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+        cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) = estimate[0];
+        cfg.set(FUKA_Config::BIN_PARAMS::ADOT) = estimate[1];
+
+        if (rank != 0)
+            return;
+        std::ios_base::fmtflags const flags(std::cout.flags());
+        std::cout << "### Using PN estimate for adot and omega! ###\n"
+                  << FORMAT << "PN separation: " << separation
+                  << (matched ? " (matched to the ADM angular momentum)"
+                              : " (coordinate distance: none matched)")
+                  << '\n'
+                  << FORMAT << "Distance: " << distance << '\n'
+                  << FORMAT << "Spins: " << pn.chi1 << ", " << pn.chi2 << '\n'
+                  << FORMAT << "PN omega: " << estimate[0] << '\n'
+                  << FORMAT << "PN adot: " << estimate[1] << std::endl;
+        if (orbit.drdt >= 0.)
+            std::cout << "Warning: no PN inspiral at this separation (inside "
+                         "the innermost stable orbit); set ecc_omega and adot"
+                      << std::endl;
+        std::cout.flags(flags);
+    }
+
+    /**
+     * @brief Orbital frequency and radial velocity of the eccentricity
+     * reduction: the configured pair if both are set and USE_PN is off,
+     * otherwise the PN estimate of both (estimate_ecc_red_orbit). GOMEGA is set to
+     * ECC_OMEGA. Call it once, on the solution the first ECC_RED solve starts
+     * from: resolution steps and refinement passes keep the orbit. Collective.
+     */
+    void set_ecc_red_orbit() {
+        auto& cfg = *bconfig;
+        if (std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA)) ||
+            std::isnan(cfg.set(FUKA_Config::BIN_PARAMS::ADOT)) ||
+            cfg.control(FUKA_Config::CONTROLS::USE_PN))
+            estimate_ecc_red_orbit();
+        cfg.set(FUKA_Config::BIN_PARAMS::GOMEGA) =
+            cfg(FUKA_Config::BIN_PARAMS::ECC_OMEGA);
     }
 
     /**
@@ -607,12 +746,7 @@ struct FUKA_XCTS_Binary_base
         auto& cfg = *bconfig;
         auto const h = holes(*space);
         binary_setup::set_mass_ratio(cfg, h);
-        double const mtot = cfg(h[0] ? FUKA_Config::BCO_PARAMS::MCH
-                                     : FUKA_Config::BCO_PARAMS::MADM,
-                                FUKA_Config::NODES::BCO1) +
-                            cfg(h[1] ? FUKA_Config::BCO_PARAMS::MCH
-                                     : FUKA_Config::BCO_PARAMS::MADM,
-                                FUKA_Config::NODES::BCO2);
+        auto const [m1, m2] = companion_masses();
 
         std::stringstream ss;
         ss << prefix;
@@ -626,7 +760,7 @@ struct FUKA_XCTS_Binary_base
         ss << cfg(FUKA_Config::BIN_PARAMS::DIST) << "."
            << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO1) << "."
            << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO2) << "."
-           << mtot << ".q" << cfg(FUKA_Config::BIN_PARAMS::Q) << ".";
+           << m1 + m2 << ".q" << cfg(FUKA_Config::BIN_PARAMS::Q) << ".";
         if (this->solver_stage == FUKA_Config::STAGES::ECC_RED)
             ss << "o" << cfg(FUKA_Config::BIN_PARAMS::ECC_OMEGA) << ".a"
                << cfg(FUKA_Config::BIN_PARAMS::ADOT) << ".";
@@ -654,6 +788,9 @@ struct FUKA_XCTS_Binary_base
      * stage (none with `stepping.stages_only`). So the stages before the
      * first stepping stage are solved at the initial resolution only, the
      * stages after the last one on its final (refined) grid. Collective.
+     *
+     * The orbit of ECC_RED is set once, before its first solve
+     * (set_ecc_red_orbit).
      *
      * @tparam solve_stage_f bool f(STAGES): solve one stage (its file
      * names and variants), return false if a converged solution was reused
@@ -716,6 +853,8 @@ struct FUKA_XCTS_Binary_base
         for (FUKA_Config::STAGES const s : order) {
             if (!is_enabled(s))
                 continue;
+            if (s == FUKA_Config::STAGES::ECC_RED)
+                set_ecc_red_orbit();
             bool const solved = solve_stage(s);
             if (!carries(s))
                 continue;
