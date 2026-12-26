@@ -1,5 +1,5 @@
 
-project(FUKA VERSION 3.0.0)
+project(FUKA VERSION 3.1.0)
 find_package(Git QUIET)
 
 set(GIT_HASH "unknown")

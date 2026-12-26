@@ -1,5 +1,13 @@
 # Frankfurt University/Kadath Initial Data (FUKA) - Release Notes
 
+## v3.1.0
+
+### New Features
+* **Differential rotation law `uryu8`** ([arXiv:1709.02643](https://arxiv.org/abs/1709.02643) eq. (8)) for `NS_DIFFROT`
+  and `NS_isotropic`: the angular velocity has its maximum inside the star, as in the remnants of binary neutron star
+  mergers. It is chosen with `law` and set by `lambda1`, `lambda2`, `p` and `q`; the default stays `keh`. Tested ranges
+  and limits: `codes/FUKA/NS_DIFFROT/README.md`.
+
 ## v3.0.0
 
 ### Summary
