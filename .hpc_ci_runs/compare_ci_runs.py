@@ -174,14 +174,17 @@ def v2_to_v3_name(name: str) -> str:
 
 
 _ORBIT = re.compile(r"(?<=_ECC_RED)(?P<head>.*\.q[\d.]+)\.o[^o]+\.a-?\d[-.\de]*(?=\.r\d{2}(\.|$))")
+_BOOST_FREQUENCY = re.compile(r"(?<=_BIN_BOOST_)(?P<distance>[^_]+)_\d+(\.\d+)?(e-\d+)?(?=\.)")
 
 
 def without_orbit(name: str) -> str:
-    """Return the file name without the orbit of an ``ECC_RED`` solution (``.o<ecc_omega>.a<adot>``).
+    """Return the file name without the orbit of the binary.
 
-    Files are paired without it: older names do not have it, and the parameters themselves are compared.
+    This is ``.o<ecc_omega>.a<adot>`` of an ``ECC_RED`` solution and ``_<global_omega>`` of a boosted companion
+    (``BIN_BOOST_<distance>_<global_omega>``). Files are paired without it: older ``ECC_RED`` names do not have it,
+    PN estimates differ between versions, and the parameters themselves are compared.
     """
-    return _ORBIT.sub(r"\g<head>", name)
+    return _BOOST_FREQUENCY.sub(r"\g<distance>", _ORBIT.sub(r"\g<head>", name))
 
 
 def reference_files(ref_root: Path, map_v2: bool) -> dict[Path, Path]:
