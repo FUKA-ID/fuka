@@ -1,8 +1,8 @@
 # fuka_solvers tests
 
 Unit and integration tests of the FUKA solver utilities (`include/FUKA_Solvers/utilities`) and of the domain layouts
-of the adaptive refinement. Each test is a standalone executable that prints `PASS` / `FAIL` per check and returns 0
-on success and 1 on failure. Design of what is tested: `include/FUKA_Solvers/utilities/grid_layout_theory.md` and
+of the adaptive refinement, and of the field operations of the library they rely on. Each test is a standalone
+executable that prints `PASS` / `FAIL` per check and returns 0 on success and 1 on failure. Design of what is tested: `include/FUKA_Solvers/utilities/grid_layout_theory.md` and
 `include/FUKA_Solvers/utilities/refinement_theory.md`.
 
 | Test | Ranks | Checks |
@@ -14,6 +14,7 @@ on success and 1 on failure. Design of what is tested: `include/FUKA_Solvers/uti
 | `test_bin_bh_layout` | any | `Space_bin_bh` with per-domain orders: constructors, save / load, rejected inconsistent orders, a Laplace problem on an import-matched layout, layout rebuild and field transfer, binary refinement on synthetic spectra, sampled constraints, copies with unequal numbers of shells around the holes |
 | `test_bin_ns_layout` | any | the same for `Space_bin_ns` (with and without shells inside a star), adapted surfaces, the initial binary layout from isolated stars, binary configs keeping the stars' shell counts |
 | `test_bco_sequence` | 1 | mass and spin fixing values of compact objects (`bco_sequence.hpp`): BH and NS defaults, `<key>_fixed` entries, a mass or spin fixed twice or not at all, binary companions, a sequence converted from `Parameter_sequence` and its printout |
+| `test_scaled_derivatives` | 1 | derivatives of `-f`, `x f`, `n f` and `f / x` (constant factor) taken after those of `f`: the scaled field must not keep the derivatives of `f` |
 | `test_bhns_layout` | any | the same for `Space_bhns`, including the star nucleus following its adapted pair |
 
 ## Build and run
@@ -25,6 +26,7 @@ cd bin/Release
 mpirun -np 1 ./test_refinement_layout
 mpirun -np 1 ./test_tov_setup
 mpirun -np 1 ./test_bco_sequence
+mpirun -np 1 ./test_scaled_derivatives
 for t in test_solution_snapshot test_collective_errors test_bin_bh_layout test_bin_ns_layout test_bhns_layout; do
     mpirun -np 2 ./$t
 done
