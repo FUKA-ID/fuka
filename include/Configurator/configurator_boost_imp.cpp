@@ -100,6 +100,12 @@ int kadath_config_boost<ParamC>::open_config() {
             !Kadath::FUKA::is_older_than(metadata[META_PARAMS::FUKA_VERSION],
                                          "v2.2");
     } else {
+        // Niche case for v2.3 BNS ID
+        auto const new_id =
+            tree.get<std::string>("sequence_controls.old_initial_data", "");
+        if (new_id == "off") {
+            controls[CONTROLS::NEW_ID] = true;
+        }
         set_metadata_defaults();
     }
     return status;
