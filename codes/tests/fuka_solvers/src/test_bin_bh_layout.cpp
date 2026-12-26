@@ -13,7 +13,8 @@
  * angular groups, the bispheric block, an outer shell added in front of the
  * compactified domain and the fields carried over to it). Sample points of the
  * measured domains (bispheric ones drawn in space) and the sampled constraints
- * of a harmonic field there.
+ * of a harmonic field there. Copies of spaces with unequal numbers of shells
+ * around the holes.
  *
  * usage: mpirun -np <n> test_bin_bh_layout
  */
@@ -195,6 +196,32 @@ bool same_points(Space const& a, Space const& b, double const tol) {
         while (pos.inc());
     }
     return true;
+}
+
+/// Whether the copy of a space with n1 and n2 shells around the holes, each with
+/// its own radial order, has the domains (orders, coordinates) of the original.
+bool copy_equals_original(int const n1, int const n2) {
+    auto bounds = [](int const n_shells) {
+        std::vector<double> b{0.25, 0.5};
+        for (int i = 0; i <= n_shells; ++i)
+            b.push_back(1. + double(i) / n_shells);
+        return b;
+    };
+    int const outer_dom = 6 + n1 + n2;
+    std::vector<Dim_array> res = uniform(outer_dom + 7, outer_dom, 9);
+    for (int i = 0; i < n1; ++i)
+        res[3 + i] = orders(11 + 2 * i, 9, 8);
+    for (int i = 0; i < n2; ++i)
+        res[6 + n1 + i] = orders(13 + 2 * i, 9, 8);
+    Space_bin_bh const space(CHEB_TYPE,
+                             dist,
+                             bounds(n1),
+                             bounds(n2),
+                             outer,
+                             res);
+    Space_bin_bh const copy(space);
+    return copy.BH2 == space.BH2 && copy.OUTER == space.OUTER &&
+           same_points(copy, space, 0.);
 }
 
 /// Smooth field outside the holes: the two sources plus a non-symmetric part
@@ -743,6 +770,9 @@ int main(int argc, char** argv) {
     check(e_u < 1e-3 && e_p < 1e-3 && e_p < 10. * e_u,
           "Laplace with two sources: uniform error " + std::to_string(e_u) +
               ", per-domain (import-matched) " + std::to_string(e_p));
+
+    check(copy_equals_original(1, 3), "copy of a space with shells (1, 3)");
+    check(copy_equals_original(3, 1), "copy of a space with shells (3, 1)");
 
     if (my_rank == 0)
         std::cout << (failures == 0 ? "ALL PASS" : "FAILURES") << std::endl;
