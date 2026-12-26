@@ -4,9 +4,10 @@
  * @brief Post-Newtonian quasicircular orbit of a binary with aligned spins and
  * the PN separation of a numerical binary.
  *
- * 3.5PN with spin-orbit and spin-spin terms in ADM-TT coordinates
- * (arXiv:1810.00036 eqs. (A1), (A2), evaluated with NRPyPN), point particles with the
- * quadrupole of a black hole. Derivations:
+ * 3.5PN with spin-orbit, spin-squared and cubic-in-spin terms in ADM-TT
+ * coordinates (arXiv:1810.00036 eqs. (A1), (A2), evaluated with NRPyPN and
+ * corrected), point particles with the spin-induced multipoles of a black hole.
+ * Corrections, energy flux and derivations:
  * include/FUKA_Solvers/utilities/pn_orbit_theory.md.
  * @date 2026-12-22
  *

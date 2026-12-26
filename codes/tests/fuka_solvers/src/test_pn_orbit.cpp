@@ -1,10 +1,10 @@
 /**
  * @file test_pn_orbit.cpp
  * @brief Post-Newtonian orbit of a binary (pn_orbit.hpp): NRPyPN's trusted
- * tangential momenta, reference values of a spinning unequal-mass binary,
- * leading orders of the nonspinning orbit and of the spin-orbit term, exchange
- * of the objects, scaling with the total mass, and the PN separation matched
- * to an ADM angular momentum.
+ * tangential momenta, the cubic-in-spin term, independently computed
+ * reference values, leading orders of the nonspinning orbit and of the
+ * spin-orbit term, exchange of the objects, scaling with the total mass, and
+ * the PN separation matched to an ADM angular momentum.
  *
  * usage: test_pn_orbit
  */
@@ -44,21 +44,80 @@ PN_binary unit_mass_binary(double const q,
     return {1. / (1. + q), q / (1. + q), chi1, chi2};
 }
 
+/// Coefficient C of the correction C p_t / r^4 of the Hamiltonian at total mass
+/// 1: pn_orbit_theory.md, section 1.
+double cubic_spin_correction(PN_binary const& b) {
+    double const s1 = b.chi1 * b.m1 * b.m1;
+    double const s2 = b.chi2 * b.m2 * b.m2;
+    return 0.75 * s1 * s2 * (s1 + s2) / (b.m1 * b.m2);
+}
+
 void test_trusted_momenta() {
     struct Trusted {
         double q, r, chi1, chi2, p_t;
     };
 
-    // nrpypn 2.0.1, eval_p_t_and_p_r.test_results_against_trusted
+    // nrpypn 2.0.1, eval_p_t_and_p_r.test_results_against_trusted, which has the
+    // misprinted cubic-in-spin term
     for (Trusted const& t : {Trusted{8., 11., 0.5, 0.5, 0.0345503689803291},
                              {1.5, 10.8, -0.6, 0.6, 0.0868556558764586},
                              {4., 11., -0.8, 0.8, 0.0558077537453816},
                              {1., 12., 0., 0., 0.0850940927209620}}) {
-        PN_orbit const o = pn_orbit(unit_mass_binary(t.q, t.chi1, t.chi2), t.r);
+        PN_binary const b = unit_mass_binary(t.q, t.chi1, t.chi2);
+        PN_orbit const o = pn_orbit(b, t.r);
+        // pn_orbit_theory.md, section 1
+        double const correction = -2.5 * b.m1 * b.m2 *
+                                  cubic_spin_correction(b) / std::pow(t.r, 4);
         check_close(o.angular_momentum / t.r,
-                    t.p_t,
+                    t.p_t + correction,
                     1e-13,
                     "trusted p_t at q " + std::to_string(t.q));
+    }
+}
+
+void test_reference_orbits() {
+    struct Reference {
+        PN_binary binary;
+        double r, omega, angular_momentum, drdt;
+    };
+
+    // evaluated without NRPyPN's closed forms: orbit from the Hamiltonian with
+    // the cubic-in-spin potential arXiv:1410.2601 eq. (3.10), flux as in
+    // pn_orbit_theory.md, section 1
+    for (Reference const& e : {Reference{{0.5, 0.5, 0., 0.},
+                                         10.,
+                                         0.0276835827386063501,
+                                         0.962578089026658048,
+                                         -0.00281728432052302366},
+                               Reference{{36. / 65., 29. / 65., 0.31, -0.46},
+                                         10.,
+                                         0.0276978792893963957,
+                                         0.953259307527856925,
+                                         -0.00281033392694011097},
+                               Reference{{0.5, 0.5, 0.9, 0.9},
+                                         10.,
+                                         0.0272009422544197724,
+                                         0.904143608194661741,
+                                         -0.00214298618710478009},
+                               Reference{{0.4, 0.6, -0.3, 0.5},
+                                         12.,
+                                         0.0214400654900030849,
+                                         0.969666734703806692,
+                                         -0.00145886917919161451},
+                               Reference{{0.2, 0.8, 0.8, -0.6},
+                                         14.,
+                                         0.0173971339492415933,
+                                         0.703775537679608358,
+                                         -0.000719698139410572055}}) {
+        PN_orbit const o = pn_orbit(e.binary, e.r);
+        std::string const at = " at m1 " + std::to_string(e.binary.m1) +
+                               ", chi1 " + std::to_string(e.binary.chi1);
+        check_close(o.omega, e.omega, 1e-12, "reference Omega" + at);
+        check_close(o.angular_momentum,
+                    e.angular_momentum,
+                    1e-12,
+                    "reference L" + at);
+        check_close(o.drdt, e.drdt, 1e-12, "reference dr/dt" + at);
     }
 }
 
@@ -130,13 +189,11 @@ void test_matched_separation(PN_binary const& binary) {
 
 int main() {
     test_trusted_momenta();
+    test_reference_orbits();
     test_leading_orders();
 
     PN_binary const binary{0.446153846154, 0.553846153846, -0.46, 0.31};
-    // NRPyPN 2.0.1 at r 10
     PN_orbit const o = pn_orbit(binary, 10.);
-    check_close(o.omega, 0.02769787789, 1e-8, "reference Omega at r 10");
-    check_close(o.drdt / 10., -2.810383293e-4, 1e-8, "reference adot at r 10");
     test_matched_separation(binary);
 
     PN_orbit const exchanged =
