@@ -63,7 +63,7 @@ static int code_main(int argc, char** argv) {
         // that contains sequences _init/_final
         run_on_every_rank("reading the config", [&] { bconfig.open_config(); });
         bconfig.control(CONTROLS::SEQUENCES) = InitSolver::setup_first;
-        Kadath::FUKA_Solvers::init_eos(bconfig);
+        Kadath::FUKA_Solvers::initialize_EOS(bconfig);
 
         auto tree = bconfig.get_config_tree();
         if (number_of_sequences(tree, MBCO_PARAMS, "ns") > 1)

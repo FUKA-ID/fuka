@@ -124,7 +124,7 @@ void Boosted_NS_XCTS<eos_t>::setup_syst() {
                 syst->add_def(d,
                               "Etilde = press * h * Wsquare - press * delta");
                 syst->add_def(d,
-                              "Stilde = 4 * press * delta + (Etilde + press * "
+                              "Stilde = 3 * press * delta + (Etilde + press * "
                               "delta) * Usquare");
                 syst->add_def(d, "ptilde^i = press * h * Wsquare * U^i");
 

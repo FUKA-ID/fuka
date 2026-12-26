@@ -50,7 +50,7 @@ std::string NS_XCTS_setup_from_isotropic(config_t& bconfig,
     nsconfig.set_defaults();
 
     // Activate all controls that are active in the seq config
-    for (int i = 0; i < FUKA_Config::SEQ_SETTINGS::NUM_SEQ_SETTINGS; ++i)
+    for (auto i : FUKA_Config::SEQ_SETTINGS_ARY)
         nsconfig.seq_setting(i) = bconfig.seq_setting(i);
 
     // copy parameters from binary configuration

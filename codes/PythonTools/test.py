@@ -15,7 +15,7 @@ def test_bns():
 def test_bhns():
   from fukaID_readers.bhns import bhns_reader
 
-  bhns = bhns_reader('Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.r11.dat')
+  bhns = bhns_reader('Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.o0.00807091.a-3.72074e-05.r11.dat')
   return bhns
 
 def test_bbh():

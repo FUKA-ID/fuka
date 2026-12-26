@@ -26,7 +26,7 @@ NS_XCTS_NOROT<eos_t>::NS_XCTS_NOROT(base_config_t* config_,
         initialize_config_from_fixing_values(*bconfig, *seq);
     }
     reload();
-    initialize_EOS(*this);
+    initialize_EOS(*bconfig);
     if (rank == 0)
         std::cout << *seq << std::endl;
 }
@@ -192,7 +192,7 @@ void NS_XCTS_NOROT<eos_t>::syst_init() {
 
     // define the EOS operators
     Param p;
-    set_eos_ope<eos_t>(*syst, p);
+    Kadath::FUKA_EOS::set_eos_ope_struct<eos_t>()(*syst, p);
 
     // define rest-mass density, internal energy and pressure through the
     // enthalpy

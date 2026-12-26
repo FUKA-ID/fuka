@@ -99,7 +99,7 @@ struct BNS_XCTS : public BNS_XCTS_base {
              int const rank_)
         : BNS_XCTS_base(config_, res_, outputdir_, rank_) {
         reload();
-        initialize_EOS(*this, FUKA_Config::NODES::BCO1);
+        initialize_EOS(*bconfig, FUKA_Config::NODES::BCO1);
     }
 
     void setup_syst() override {

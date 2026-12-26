@@ -32,7 +32,7 @@ where plus and minus simply refer to their location on the x-axis.**
 
 1. Generate the initial config file by running `solve` for the first time
 2. Rerun (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_bhns.info`
-3. This will result in the generation of a pair of files containing the solution: `BHNS_ECC_RED.togashi.35.0.0.2.8.q1.r09.<info/dat>`
+3. This will result in the generation of a pair of files containing the solution: `BHNS_ECC_RED.togashi.35.0.0.2.8.q1.o<ecc_omega>.a<adot>.r09.<info/dat>`
 
 **Note: In the event you have learned about generating FUKA ID in the recommended order as discussed in the
 [FUKA README](../README.md) and
@@ -49,6 +49,8 @@ are saved to file during each iteration of the solver
 - `35`: separation distance in geometric units!
 - `0.0.`: In this case, both objects are not spinning
 - `2.8.q1`: the total mass is `2.8` with mass ratio `1`
+- `o<ecc_omega>.a<adot>`: the orbital frequency and radial velocity parameter used in the stage (six significant
+digits), so solutions with a different orbit are kept side by side. Only the `ECC_RED` names have this part
 - `r09`: the base resolution, `9` collocation points in the radial and theta direction with `8` points in the phi direction (with refinement on, domains may have more; the reader prints the orders of each domain)
 - `info`: The info file contains all the steering parameters, values used in creating the domain decomposition, stored fields, stages, settings, and controls
 - `dat`: The dat file is a binary file that contains the numerical space and the variable fields
@@ -57,7 +59,7 @@ The default configuration for BHNS has a total mass of 2.8M and is non-spinning.
 Aside from the diagnostics observed during the solver stage, we can use the reader
 to verify the ID.  This can be done by running:
 
-`./bin/Release/reader BHNS_ECC_RED.togashi.35.0.0.2.8.q1.r09.info`
+`./bin/Release/reader BHNS_ECC_RED.togashi.35.0.0.2.8.q1.o*.r09.info`
 
 Which results in the following:
 
@@ -104,7 +106,6 @@ Central Euler Constant = +7.60029e-01
                  Omega = +0.00679
 
 ###################### Binary ######################
-                ORDERS = d0-7 (9,9,8), d8-12 (9,9,9), d13 (9,9,8)
                      Q = +1.00000
             Separation = +35.00 [+12.50] (+51.69km)
          Orbital Omega = +0.00732
@@ -133,7 +134,6 @@ This is the coordinate center of each object when shifted by the
 for the binary that can approximate a quasi-stationary solution.
 
 The third block contains information specifically related to the binary
-- `ORDERS`: orders `(N_r, N_theta, N_phi)` of each range of domains
 - `q`: mass ratio such that `q <= 1`
 - `Separation`: coordinate separation `d [d/Mtot] (d in km)`
 - `Orbital Omega`: orbital frequency of the binary
@@ -264,8 +264,8 @@ resolution binary ID where walltimes or server failures are a concern prior to a
 - `fixed_lapse`: toggling this control enables a fixed lapse on the horizon - not recommended
 - `sequences`: this toggle is enabled by default and essentially tells the driver routine to start from scratch.
 If this is enabled when attempting to use a previous solution, the previous fields and numerical space (i.e. the `dat` file) is ignored
-- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `global_omega` parameters by hand (e.g. for iterative eccentricity reduction)
-- `resolve`: force all implicit compact object solutions to be resolved regardless of an existing previous solution
+- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `ecc_omega` parameters by hand (e.g. for iterative eccentricity reduction)
+- `resolve`: solve every stage of the binary and of its isolated compact objects again instead of reusing previous solutions. `ecc_red` is always solved again
 - `centralized_cos`: stores all implicit COs into `$HOME_KADATH/COs`
 - `refine`: refine the final solution from the solution itself (off by default); see the Refinement section of the
 [FUKA README](../README.md) for its settings and output
@@ -305,17 +305,17 @@ Now that you've generated the simplest case and we have a better understanding o
 This time around we see the iterative `chi` increase being done for the NS and BH, but overall the only changes
 observed are related to the isolated solvers.  The binary solver itself is consistent.
 
-This results in the converged dataset of `BHNS_ECC_RED.togashi.35.0.0.52.3.6.q0.487603.r11.info/dat`, however, the other implicit solutions have been saved as well:
+This results in the converged dataset of `BHNS_ECC_RED.togashi.35.0.0.52.3.6.q0.487603.o<ecc_omega>.a<adot>.r11.info/dat`, however, the other implicit solutions have been saved as well:
 
 1. `BHNS_TOTAL_BC_FIXED_OMEGA.`: is the initial solution after the import of the two isolated solutions have been solved in the binary space for a fixed COM and orbital frequency.
 The hydro fields are simply rescaled to enforce the
 specified baryonic mass, but the fluid is not in hydrostatic equilibrium
 2. `BHNS_TOTAL_BC.`: this is the quasi-equilibrium solution in hydrostatic equilibrium with the ADM linear momenta and the orbital frequency being fixed by the force-balance equation for the NS and varying the COM
-3. `BHNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates based on the COM obtained in the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
+3. `BHNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates matched to the ADM angular momentum of the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
 
 We can of course verify that the ID matches our expectation using
 
-`./bin/Release/reader BHNS_ECC_RED.togashi.35.0.0.52.3.6.q0.487603.r11.info`
+`./bin/Release/reader BHNS_ECC_RED.togashi.35.0.0.52.3.6.q0.487603.o*.r11.info`
 
 ```
 ###################### Neutron Star ######################
@@ -359,7 +359,6 @@ Central Euler Constant = +7.57844e-01
                  Omega = -0.04982
 
 ###################### Binary ######################
-                ORDERS = d0-6 (11,11,10), d7-11 (11,11,11), d12 (11,11,10)
                      Q = +0.48760
             Separation = +35.00 [+9.72] (+51.69km)
          Orbital Omega = +0.00807
@@ -443,12 +442,13 @@ In the event the binary resolution was set to something higher than the sequence
 the automated increase resolution will take place here and resolve the binary in hydro-static equilibrium.
 This is very important as increasing the resolution from a solution from a matter-rescaling stage will result
 in a very inconsistent description of the fluid as it will include numerical errors from the interpolated solution at lower resolution.
-`TOTAL_BC` is solved at every resolution, `ECC_RED` at the final one only. If `total_bc` is not enabled, `ECC_RED`
-carries the resolution increase (the rule all binary solvers share).
+`TOTAL_BC` is solved at every resolution, `ECC_RED` at the final one only. If `total_bc` is not enabled, the
+resolution cannot be increased: a run whose resolution is below `res` stops with an error.
 
 ## Eccentricity Reduction
 
-Using either 3.5PN estimates or, in the case of iterative eccentricity reduction,
+Using either 3.5PN estimates (with spin-orbit and spin-spin terms, matched to the ADM angular momentum of the previous
+stage, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) or, in the case of iterative eccentricity reduction,
 `ecc_omega` and `adot` from the config file,
 a final stage of matter rescaling is performed based on the changes introduced by
 `ecc_omega` and `adot`.  This is the recommended

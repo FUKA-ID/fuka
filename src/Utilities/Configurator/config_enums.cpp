@@ -219,7 +219,8 @@ const std::map<std::string, CONTROLS> MCONTROLS_READ = {
     {"centralized_cos", SAVE_COS},  ///< Save CO solutions to a central location
     {"new_initial_data", NEW_ID},  ///< Import using a new ID format - DEPRECATE
     {"use_iso_solver", USE_ISO_SOLVER},  ///< Use the ISO solver for NSs
-    {"refine", REFINE},  ///< Solution-driven refinement after the last stage
+    // BNS, BHNS: before the rescaling stages
+    {"refine", REFINE},                  ///< Solution-driven refinement
     {"refined_layout", REFINED_LAYOUT},  ///< Layout written by the refinement
 };
 
@@ -232,7 +233,8 @@ const std::map<std::string, CONTROLS> MCONTROLS = {
     {"resolve", RESOLVE},  ///<Force resolve of ID even if a checkpoint exists
     {"centralized_cos", SAVE_COS},  ///< Save CO solutions to a central location
     {"use_iso_solver", USE_ISO_SOLVER},  ///< Use the ISO solver for NSs
-    {"refine", REFINE},  ///< Solution-driven refinement after the last stage
+    // BNS, BHNS: before the rescaling stages
+    {"refine", REFINE},                  ///< Solution-driven refinement
     {"refined_layout", REFINED_LAYOUT},  ///< Layout written by the refinement
 };
 const std::array<CONTROLS, NUM_CONTROLS> CONTROLS_ARY =
@@ -267,6 +269,8 @@ const std::map<std::string, SEQ_SETTINGS> MSEQ_SETTINGS = {
     {"refine_min_split_ratio",
      REFINE_MIN_SPLIT_RATIO},  ///< Thinnest half of a split shell (radius ratio)
 };
+const std::array<SEQ_SETTINGS, NUM_SEQ_SETTINGS> SEQ_SETTINGS_ARY =
+    make_enum_range<SEQ_SETTINGS, NUM_SEQ_SETTINGS>();
 
 const std::map<std::string, STAGES> MKSBHSTAGE = {
     {"total_bc", TOTAL_BC},
@@ -280,7 +284,8 @@ const std::map<std::string, CONTROLS> MMIN_CONTROLS = {
     {"fixed_lapse", USE_FIXED_LAPSE},  ///< Use fixed lapse BC on black holes
     {"centralized_cos", SAVE_COS},  ///< Save CO solutions to a central location
     {"use_iso_solver", USE_ISO_SOLVER},  ///< Use the ISO solver for NSs
-    {"refine", REFINE},  ///< Solution-driven refinement after the last stage
+    // BNS, BHNS: before the rescaling stages
+    {"refine", REFINE},  ///< Solution-driven refinement
 };
 
 const std::map<std::string, DIFFROT_PARAMS> MDIFFROT_PARAMS = {

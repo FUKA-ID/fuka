@@ -1222,12 +1222,12 @@ bool System_of_eqs::do_newton(double precision, double& error, System_of_eqs::SO
 
 		if(i_max < neq_int && neq_int > 0) {
       auto [ eq, dom, boundary ] = eq_int_list[i_max];
-      std::cout << " Eq: " << eq << " Dom: " << dom << " Bounday: " << boundary << std::endl;
+      std::cout << " Eq: " << eq << " Dom: " << dom << " Boundary: " << boundary << std::endl;
 		}
 		else {
       i_max -= neq_int;
       auto [ eq, dom, boundary ] = eq_list[i_max];
-      std::cout << " Eq: " << eq << " Dom: " << dom << " Bounday: " << boundary << std::endl;
+      std::cout << " Eq: " << eq << " Dom: " << dom << " Boundary: " << boundary << std::endl;
 		}
 	}
 

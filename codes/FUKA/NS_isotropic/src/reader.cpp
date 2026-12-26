@@ -28,6 +28,7 @@
 #include <type_traits>
 #include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
+#include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
 
 using namespace Kadath;
 using namespace Kadath::FUKA_Config;
@@ -353,10 +354,12 @@ void reader_2d_diffrot(config_t bconfig) {
     std::cout << FORMAT << "Mk = " << Mk << std::scientific
               << ", Diff: " << 2. * fabs(MadmB - Mk) / (MadmB + Mk) << " ["
               << 2. * fabs(MadmA - Mk) / (MadmA + Mk) << ", "
-              << 2. * fabs(MadmFULL - Mk) / (MadmFULL + Mk) << "]\n";
-    // << FORMAT << "Px = "   << Px   << std::endl
-    // << FORMAT << "Py = "   << Py   << std::endl
-    // << FORMAT << "Pz = "   << Pz   << std::endl;
+              << 2. * fabs(MadmFULL - Mk) / (MadmFULL + Mk) << "]" << "\n\n";
+
+    FUKA_Solvers::refinement::print_layout_table(
+        "Resolution Layout",
+        space,
+        space);
 }
 
 template <class eos_t, typename config_t>
@@ -555,10 +558,12 @@ void reader_2d_norot(config_t bconfig) {
 
     std::cout << FORMAT << "Mk = " << Mk << std::scientific
               << ", Diff: " << 2. * fabs(MadmB - Mk) / (MadmB + Mk)
-              << std::endl;
-    // << FORMAT << "Px = "   << Px   << std::endl
-    // << FORMAT << "Py = "   << Py   << std::endl
-    // << FORMAT << "Pz = "   << Pz   << std::endl;
+              << "\n\n";
+
+    FUKA_Solvers::refinement::print_layout_table(
+        "Resolution Layout",
+        space,
+        space);
 }
 
 template <class eos_t>
@@ -591,7 +596,7 @@ static int code_main(int argc, char** argv) {
     Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
 
     // setup the EOS
-    Kadath::FUKA_Solvers::init_eos(bconfig);
+    Kadath::FUKA_Solvers::initialize_EOS(bconfig);
     const std::string eos_type = bconfig.eos<std::string>(EOSTYPE);
     EOS_Function_Dispatcher::dispatch<reader_select>(bconfig,
                                                      eos_type,

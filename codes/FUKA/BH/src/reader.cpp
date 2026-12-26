@@ -14,6 +14,7 @@
 #include "Configurator/config_bco.hpp"
 #include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
+#include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "kadath.hpp"
@@ -152,9 +153,6 @@ static int code_main(int argc, char** argv) {
         }
     };
 
-    // spectral orders (N_r, N_theta, N_phi) by domain
-    std::cout << FORMAT1 << "ORDERS = " << bco_utils::space_resolution(space)
-              << "\n";
     std::cout << FORMAT1 << "Coord R_IN = "
               << bco_utils::get_radius(space.get_domain(0), OUTER_BC)
               << std::endl
@@ -201,7 +199,12 @@ static int code_main(int argc, char** argv) {
               << space.get_domain(ndom - 1)->integ(syst.give_val_def("intPz")()(
                                                        ndom - 1),
                                                    OUTER_BC)
-              << std::endl;
+              << "\n\n";
+
+    FUKA_Solvers::refinement::print_layout_table(
+        "Resolution Layout",
+        space,
+        space);
 
     MPI_Finalize();
     return EXIT_SUCCESS;

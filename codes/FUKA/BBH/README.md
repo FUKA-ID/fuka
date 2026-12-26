@@ -38,17 +38,19 @@ where plus and minus simply refer to their location on the x-axis.
 
 1. Generate the initial config file by running `solve` for the first time
 2. Rerun (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_bbh.info`
-3. This will result in the generation of a pair of files containing the solution: `BBH_ECC_RED.10.0.0.1.q1.r09.<info/dat>`
+3. This will result in the generation of a pair of files containing the solution: `BBH_ECC_RED.10.0.0.1.q1.o<ecc_omega>.a<adot>.r09.<info/dat>`
 
 We can deconstruct the name to make it understandable:
 
 - `BBH_ECC_RED.` denotes a converged BBH solution after the eccentricity reduction stage is completed which uses
 3.5th order PN estimates for the orbital frequency and radial infall velocity. This is meant to distinguish the solution
-from earlier stages which will be discussed later. This also distinquishes it from checkpoints that can be turned on which
+from earlier stages which will be discussed later. This also distinguishes it from checkpoints that can be turned on which
 are saved to file during each iteration of the solver
 - `10`: separation distance in geometric units!
 - `0.0.`: In this case, both BHs are not spinning
 - `1.q1`: the total mass and mass ratio are equal to one
+- `o<ecc_omega>.a<adot>`: the orbital frequency and radial velocity parameter used in the stage (six significant
+digits), so solutions with a different orbit are kept side by side. Only the `ECC_RED` names have this part
 - `r09`: the base resolution, `9` collocation points in the radial and theta direction with `8` points in the phi direction (with refinement on, domains may have more; the reader prints the orders of each domain)
 - `.info`: The info file contains all the steering parameters, values used in creating the domain decomposition, stored fields, stages, settings, and controls
 - `.dat`: The dat file is a binary file that contains the numerical space and the variable fields
@@ -57,7 +59,7 @@ The default configuration for BBH has a total mass of 1M and non-spinning.
 Aside from the diagnostics observed during the solver stage, we can use the reader
 to verify the ID.  This can be done by running:
 
-`./bin/Release/reader BBH_ECC_RED.10.0.0.1.q1.r09.info`
+`./bin/Release/reader BBH_ECC_RED.10.0.0.1.q1.o*.r09.info`
 
 Which results in the following:
 
@@ -89,7 +91,6 @@ Which results in the following:
                      S = -6.73349e-12
                  Omega = +2.54341e-02
 ###################### Binary ######################
-                ORDERS = d0-5 (9,9,8), d6-10 (9,9,9), d11 (9,9,8)
                      Q = +1.00000
             Separation = +10.00 [+10.00] (+14.77km)
          Orbital Omega = +2.79950e-02
@@ -116,7 +117,6 @@ The only additional parameter is the `Center_COM`.  This is the coordinate cente
 a quasi-stationary solution.
 
 The third block contains information specifically related to the binary
-- `ORDERS`: orders `(N_r, N_theta, N_phi)` of each range of domains
 - `q`: mass ratio such that `q <= 1`
 - `Separation`: coordinate separation `d [d/Mtot]`
 - `Orbital Omega`: orbital frequency of the binary
@@ -234,9 +234,9 @@ resolution binary ID where walltimes or server failures are a concern prior to a
 - `fixed_lapse`: toggling this control enables a fixed lapse on the horizon - not recommended
 - `sequences`: this toggle is enabled by default and essentially tells the driver routine to start from scratch.
 If this is enabled when attempting to use a previous solution, the previous fields and numerical space (i.e. the `dat` file) is ignored
-- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `global_omega`
+- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `ecc_omega`
 parameters by hand (e.g. for iterative eccentricity reduction)
-- `resolve`: force all implicit compact object solutions to be resolved regardless of an existing previous solution
+- `resolve`: solve every stage of the binary and of its isolated compact objects again instead of reusing previous solutions. `ecc_red` is always solved again
 - `centralized_cos`: stores all implicit COs into `$HOME_KADATH/COs`
 - `refine`: refine the final solution from the solution itself (off by default); see the Refinement section of the
 [FUKA README](../README.md) for its settings and output
@@ -254,7 +254,7 @@ sequence_settings
 
 - `solver_max_iterations`: set the number of iterations not to exceed
 - `solver_precision`: Determines what is the maximum precision allowed by the solver that determines whether or not the solution has converged
-- `initial_resolution`: by default all solutions are ran at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
+- `initial_resolution`: by default all solutions are run at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
 
 # Your Second run!
 
@@ -274,7 +274,7 @@ This time around we see the iterative `chi` increase being done for the primary 
 observed are related to the isolated BH solvers (see the BH README for details), but the binary solver itself
 is consistent.
 
-This results in the converged dataset of `BBH_ECC_RED.10.-0.5.0.85.1.q0.111111.r11.info/dat`, however, the other implicit solutions have been saved as well:
+This results in the converged dataset of `BBH_ECC_RED.10.-0.5.0.85.1.q0.111111.o<ecc_omega>.a<adot>.r11.info/dat`, however, the other implicit solutions have been saved as well:
 
 1. `BBH_TOTAL_BC_FIXED_OMEGA.`: the first solution of a new setup, solved at the fixed
    orbital frequency; the solver then continues with `TOTAL_BC`
@@ -284,7 +284,7 @@ This results in the converged dataset of `BBH_ECC_RED.10.-0.5.0.85.1.q0.111111.r
 
 We can of course verify that the ID matches our expectation using
 
-`./bin/Release/reader BBH_ECC_RED.10.-0.5.0.85.1.q0.111111.r11.info`
+`./bin/Release/reader BBH_ECC_RED.10.-0.5.0.85.1.q0.111111.o*.r11.info`
 
 ```
 ###################### BH_MINUS ######################
@@ -316,7 +316,6 @@ We can of course verify that the ID matches our expectation using
                      S = +6.88500e-01
                  Omega = -3.14472e-01
 ###################### Binary ######################
-                ORDERS = d0-7 (11,11,10), d8-12 (11,11,11), d13 (11,11,10)
                      Q = +0.11111
             Separation = +10.00 [+10.00] (+14.77km)
          Orbital Omega = +2.76357e-02
@@ -372,18 +371,18 @@ values of the fields, i.e. `lapse = psi = 1`, `shift = 0`.
 
 The `TOTAL_BC` stage solves the full XCTS system of equations consistently and all at once.  The only thing that distinguishes
 `TOTAL_BC` from `ECC_RED` is that, by default, `TOTAL_BC` fixes the variable `global_omega` using the quasi-equilibrium
-assumption of `Madm == Mkomar` where as `ECC_RED` uses user-defined value for `ecc_omega` and `adot` or the built-in 3.5PN estimates.
+assumption of `Madm == Mkomar` whereas `ECC_RED` uses the user-defined values for `ecc_omega` and `adot` or the built-in 3.5PN estimates.
 However, when running a new initial data sequence, the `global_omega` is initially fixed in the `TOTAL_BC` stage using the initial 3.5PN estimate prior to obtaining a quasi-equilibrium solution.
 
 There is of course a very simple reason for this - otherwise the solution would diverge.  Put simply, in ID generation of
 binary objects the shift is very sensitive in such systems and, as such, can cause wild changes in the solution before
 convergence is obtained, if at all.  Additionally, the quasi-equilibrium equations for BBHs are evaluated at "infinity" on the surface of
- the compatified domain which is incredibly course.  To get around these challenges, `global_omega` is fixed for one solving
+ the compactified domain, which is incredibly coarse.  To get around these challenges, `global_omega` is fixed for one solving
  stage to allow all the fields to converge to a reasonable initial solution.
 
-After this initial solution is obtained, the `fixed_omega` control is deactivated and the `TOTAL_BC` stage is reran with the
-quasi-equilibrium constraint.  This is also done to ensure an accurate `COM` is found before obtaining 3.5PN estimates of the
-`global_omega` and `adot` within the `ECC_RED` stage.
+After this initial solution is obtained, the orbital frequency is no longer fixed and the `TOTAL_BC` stage is rerun with the
+quasi-equilibrium constraint.  This is also done to ensure an accurate `COM` is found and because the 3.5PN estimates of
+`ecc_omega` and `adot` within the `ECC_RED` stage are matched to the ADM angular momentum of this solution.
 
 ## ECC_RED Stage
 
@@ -391,10 +390,15 @@ In this stage `global_omega` and `adot` are fixed to generate a less eccentric b
 approximation. After an initial 3.5PN estimate
 binary has been created, two new parameters appear called `ecc_omega` and `adot`.
 
-- In the event `ecc_omega` or `adot` are not present in the config file, 3.5PN estimates will always be used
-- In the event the control `use_pn` is set to `on`, the values for `ecc_omega` and `adot` will **ALWAYS** be overwritten
+- In the event `ecc_omega` or `adot` are not present in the config file, 3.5PN estimates (with spin-orbit and spin-spin
+  terms) will always be used for both, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`
+- In the event the control `use_pn` is set to `on`, the values for `ecc_omega` and `adot` will **ALWAYS** be overwritten,
+  once per run
+- The estimates are saved in the config file: a run started from an `ECC_RED` solution keeps them unless `use_pn` is `on`
+- The stage is always solved, also when the output directory has an `ECC_RED` solution. The orbit is part of the file
+  name, so a solution with another orbit is kept; one with the same orbit is replaced
 - In the event `ecc_omega` and `adot` are both set and `use_pn` is set to `off`, these parameters will only be used in the
-`ecc_red` stage regardless of whether previous stages are ran that change `global_omega`
+`ecc_red` stage regardless of whether previous stages are run, or reused, that change `global_omega`
   - For an example, say one wanted to generate initial data using configurations and eccentricity reduction parameters from
   a published dataset in the [SXS database](https://data.black-holes.org/waveforms/catalog.html), one could set `adot` and
   `ecc_omega` manually in the `initial_bbh.info` file and these values would be used in the `ECC_RED` stage. The

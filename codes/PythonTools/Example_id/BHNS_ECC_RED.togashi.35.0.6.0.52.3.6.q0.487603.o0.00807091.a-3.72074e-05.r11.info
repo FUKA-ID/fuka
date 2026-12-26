@@ -16,11 +16,11 @@ binary
         chi 0.59999999999999998
         decay_limit 17.5
         dim 3
-        hc 1.1664374582195225
+        hc 1.1664374213724686
         madm 1.1799999999999948
         mb 1.2707154064701662
         n_inner_shells 0
-        nc 0.0011154167145829039
+        nc 0.0011154165977364649
         nshells 0
         omega 0.02987877689497687
         ql_madm 1.1572534101124738
@@ -85,8 +85,8 @@ sequence_settings
 }
 metadata
 {
-    build_date 2026-12-09T14:57:01Z
+    build_date 2026-12-26T09:32:52Z
     fuka_version v3.0.0
-    git_describe v2.4.4-16-ge46b1f4c
-    git_hash e46b1f4c
+    git_describe v2.4.4-37-g56e71d55-dirty
+    git_hash 56e71d55
 }

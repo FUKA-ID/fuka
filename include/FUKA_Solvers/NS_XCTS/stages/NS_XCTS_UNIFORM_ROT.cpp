@@ -8,6 +8,7 @@
  * This file is part of the KADATH library and published under
  * https://arxiv.org/abs/2103.09911
  */
+#include "EOS/FUKA_EOS_Utilities.hh"
 #include "FUKA_Solvers/utilities/fuka_syst/fuka_syst_setup.hpp"
 #include "FUKA_Solvers/utilities/solver/format_settings.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
@@ -26,7 +27,7 @@ NS_XCTS_UNIFORM_ROT<eos_t>::NS_XCTS_UNIFORM_ROT(base_config_t* config_,
         initialize_config_from_fixing_values(*bconfig, *seq);
     }
     reload();
-    initialize_EOS(*this);
+    initialize_EOS(*bconfig);
     initialize_spinup();
 
     if (rank == 0) {
@@ -267,7 +268,7 @@ void NS_XCTS_UNIFORM_ROT<eos_t>::syst_init() {
 
     // define the EOS operators
     Param p;
-    set_eos_ope<eos_t>(*syst, p);
+    Kadath::FUKA_EOS::set_eos_ope_struct<eos_t>()(*syst, p);
 
     // define rest-mass density, internal energy and pressure through the
     // enthalpy

@@ -31,7 +31,7 @@ disable them from being built within the CMakelist.txt file for systems that do 
 Python install
 * The readers, once built, are composed into a central Python library `fukaID_readers` which
 enables easy and consistent access to readers of all the ID configurations currently supported.
-* The Python libary is written such that additional functionality can either be added via
+* The Python library is written such that additional functionality can either be added via
 the C++ readers or by external Python scripts.
 * The rewritten readers are now composed of common functions that populate `System_of_eqs` 
 KADATH object and the python Dictionary.  This allows for consistency amongst the readers and
@@ -50,7 +50,7 @@ the readers are in geometric units such that `G = c = 1` unless otherwise specif
 `PythonTools` is laid out in the following way
 
 1. `CMakeLists.txt` is the file needed by CMake to compile the codes.  It attempts to find
-the host Python3 and Boost libraries.  If the environment varialbes `PYTHON_ROOT` and `BOOST_ROOT`
+the host Python3 and Boost libraries.  If the environment variables `PYTHON_ROOT` and `BOOST_ROOT`
 are not set, build errors may be encountered.
 2. `compile` is a symbolic link to the script stored in `$HOME_KADATH/build_release` to ease compiling
 3. `src` directory contains a reader for each initial data type which will be built into a 
@@ -99,11 +99,11 @@ An example of what such a command could look like is:
 ```bash
 ./plot_fukaid_2D.py \
 --bhns \
--f BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.r11-cPsi_2D.pickle \
+-f BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.o0.00807091.a-3.72074e-05.r11-cPsi_2D.pickle \
 --vars cPsi --extent -50 50 -50 50 \
 --landscape --pltshow --log --cbar --vmin -10 --vmax -2 --npts 512 \
 --qvar shift --qpts 64 --qscale 0.05 \
--qf Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.r11.dat
+-qf Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.o0.00807091.a-3.72074e-05.r11.dat
 ```
 
 
@@ -111,7 +111,7 @@ An example of what such a command could look like is:
 
 The origin Python readers were written by L. Jens Papenfort which have since been rewritten 
 and significantly extended by Samuel Tootle.  
-Konrad Topoloski has also contributed to the python readers by developing the original 
+Konrad Topolski has also contributed to the python readers by developing the original
 BHNS reader which has since been rewritten to be included in this library.
 
 # 7. Outstanding Tasks

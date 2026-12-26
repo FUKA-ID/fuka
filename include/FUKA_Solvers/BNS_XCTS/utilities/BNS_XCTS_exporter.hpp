@@ -12,6 +12,7 @@
 #pragma once
 #include "EOS/FUKA_EOS_Utilities.hh"
 #include "FUKA_Solvers/utilities/exporters/exporter.hpp"
+#include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 #include "bin_ns.hpp"
 
 namespace Kadath::FUKA_Solvers {
@@ -174,20 +175,6 @@ struct CFMS_BNS_Exporter
      *
      */
     void load_solution_from_file() override;
-
-    /**
-     * @brief Setup the EOS operators in System_of_eqs
-     *
-     * @tparam eos_t C++ Polytrope/Table type
-     * @param syst System of equations
-     * @param p Parameter container (unused, but required by add_ope)
-     */
-    template <class eos_t>
-    void set_eos_ope(System_of_eqs& syst, Param& p) {
-        syst.add_ope("eps", &EOS<eos_t, EPSILON>::action, &p);
-        syst.add_ope("press", &EOS<eos_t, PRESSURE>::action, &p);
-        syst.add_ope("rho", &EOS<eos_t, DENSITY>::action, &p);
-    }
 
     /**
      * @brief Compute needed grid functions (gf) within Kadath's System_of_eqs

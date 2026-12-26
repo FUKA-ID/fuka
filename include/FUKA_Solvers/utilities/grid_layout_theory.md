@@ -75,7 +75,7 @@ The helper `fftw_friendly(m)` tests that `m` has no prime factor other than 2, 3
 > transform drops the m = 4 sine. Nothing would fail visibly: the solve would run on wrong spectra. FUKA therefore
 > rejects an even `res` (and one below 5) up front: `require_odd_resolution` (`utilities/sequences`) throws a
 > `Collective_error`, "the resolution must be odd and at least 5", from the check of the resolution sequence
-> (`verify_resolution_sequence`, every solver) and again at every uniform regrid. `admissible_points` rejects even
+> (`verify_resolution_sequence`, every solver) and again at every regrid. `admissible_points` rejects even
 > non-periodic counts and odd periodic ones as well. Refinement never produces even orders.
 
 ### 1.3 The resolution ladder
@@ -90,7 +90,7 @@ Every entry satisfies §1.2:
 - `n - 1` is 8, 10, 12, 16, 20, 24, 32, all of the form `2^a 3^b 5^c`;
 - `n - 1` is also the `N_phi` of a spherical domain.
 
-The rule admits other counts too (e.g. 19, 26, 28, 31). No recorded run asked for them, so the ladder is kept short.
+The rule admits other counts too (e.g. 19, 31, 37). No recorded run asked for them, so the ladder is kept short.
 `smallest_order = 7` is the smallest order the refinement considers, below the ladder.
 
 The ladder is used in the following places:
@@ -102,9 +102,9 @@ The ladder is used in the following places:
   ladder order not above `final_res`; if there is none, it goes to `final_res` itself, which may be off the ladder
   (`final_res 23` steps 21 to 23, and the regrid check then stops the run, since 22 is not admissible).
 - A refinement cap that is not on the ladder (e.g. `max_resolution 23`) stops at the largest ladder order below it.
-- Every uniform regrid calls `FUKA_XCTS_Solver_base::require_admissible_resolution`. It throws a `Collective_error`
-  (every rank checks the same config) for an even `res` (`require_odd_resolution`, above) and, naming the ladder, if
-  `res` (or `res - 1` for phi) is not admissible.
+- Every regrid of the XCTS solvers calls `FUKA_XCTS_Solver_base::require_admissible_resolution`. It throws a
+  `Collective_error` (every rank checks the same config) for an even `res` (`require_odd_resolution`, above) and,
+  naming the ladder, if `res` (or `res - 1` for phi) is not admissible.
 - A refinement starting from a layout off the ladder (e.g. a user's `res 15`, whose `N_phi` 14 is not admissible)
   prints a warning. The refinement moves such a domain onto the ladder only if it refines it.
 - A refinement that would make an admissible layout inadmissible throws `std::logic_error`
@@ -121,8 +121,7 @@ The caps (refinement settings, refinement_theory.md §11) are:
 
 ### 1.4 Per-domain orders and their constraints
 
-Up to v2.x, every domain of a space had the orders of `res`. In 3.0.0 the spaces take a `std::vector<Dim_array>` of
-orders per domain:
+These spaces take a `std::vector<Dim_array>` with the orders of each domain:
 
 - `Space_adapted_bh`, `Space_spheric_adapted`;
 - `Space_bin_bh`, `Space_bin_ns`, `Space_bhns`.
@@ -177,9 +176,9 @@ at the geometric mean of its radii, `r_s = sqrt(r_in r_out)`. Each half keeps th
 - **The compactified domain** (variable `u = 1/r` from `1/r` to 0) is not split. Instead a shell `[r, 2r]` is inserted
   in front of it, and the compactified domain then starts at `2r`. In `u` this removes the half of its range next to
   the shell, `[1/(2r), 1/r]`. See `outer_shell_ratio = 2`.
-- **A star's interior shell** (Kadath's `Domain_shell_outer_adapted`, from the nucleus to the surface) is never
-  split. Its radial order stops at 17, because its matter fields converge only algebraically (refinement_theory.md
-  §5.4).
+- **A star's interior shell** (Kadath's `Domain_shell_outer_adapted`, from the nucleus to the surface) is never split.
+  Its radial order stops at `refine_strict_from` (17), because its matter fields converge only algebraically
+  (refinement_theory.md §5.4).
 
 **Prior work.** SpEC's spectral AMR limits the radial points of any spherical shell to 20 and splits the shell when
 more are needed (arXiv:1405.3693 Sec. 6.2). The cap of 17 and the split follow that practice. The cost criterion and
@@ -193,13 +192,13 @@ Kadath imposes continuity between neighbouring domains in one of two ways:
 - **Configuration space:** a non-standard matching that interpolates one side at the other's points. The user must
   keep the number of conditions equal to the number of unknowns (arXiv:0909.1228 Sec. 4.2).
 
-The binary spaces have always matched the bispheric domains to the spherical ones by import. 3.0.0 also uses import
-for concentric spherical shells of different angular orders.
+The binary spaces match the bispheric domains to the spherical ones by import. Concentric spherical shells of
+different angular orders are matched by import too.
 
 **`System_of_eqs::add_eq_matching_interface(dom, rac, rac_der)`** (`src/System_of_eqs/add_eq.cpp`) chooses the method:
 
 - If the shells on both sides of an interface have the same `(N_theta, N_phi)`, it uses the standard
-  `add_eq_matching`: value and radial derivative, mode by mode. Every layout of v2.x takes this path unchanged.
+  `add_eq_matching`: value and radial derivative, mode by mode. Every uniform layout takes this path.
 - Otherwise it calls:
   - `add_eq_matching_import(dom, OUTER_BC, rac)`: the value is imposed at the outer boundary of `dom`;
   - `add_eq_matching_import(dom + 1, INNER_BC, rac_der)`: the normal derivative is imposed at the inner boundary of
@@ -212,25 +211,23 @@ condition count closes. All isolated domain types implement `import`: nucleus, s
 adapted, and the homothetic shells through the inner and outer adapted shells.
 
 The same technique, interpolation to common boundary points before the difference is projected on the tau rows, is
-used by Celephais (arXiv:2608.07653) for domains of different angular orders; import matching is not claimed here.
+used by Celephais (arXiv:2608.07653 Sec. IV) for domains of different angular orders; import matching is not claimed
+here.
 
-**Consequence (derived).** Each condition holds exactly in the boundary modes of the side that carries it (the value on
-the inner side, the derivative on the outer side). Modes that only the finer side resolves are matched by at most one
+**Consequence (derived).** Each condition holds exactly in the boundary modes of the side that carries it (the value
+on the inner side, the derivative on the outer side). Modes that only the finer side resolves are matched by at most one
 of the two conditions, so the interface keeps a jump of the size of the coarser side's truncation error. This jump is
 inevitable. Validation therefore judges it against the solution's own error (refinement_theory.md §12.3), not against
 zero.
 
-**Assembly cost.** `Ope_import` was first missing from the Jacobian shortcuts of `Ope_eq::action` (its
-linearity / parts lists). Every import interface was then recomputed in every Jacobian column. With it listed:
+**Assembly cost.** `Ope_import` takes part in the Jacobian shortcuts of `Ope_eq::action` (newton_solvers_theory.md
+§3.3), so an import interface is not recomputed in the Jacobian columns that do not affect it. For the NS CI2 import
+layout (nucleus and compactified domain at `N_theta / N_phi` = `11 / 10`, the adapted pair at `13 / 10`) this lowers
+the Jacobian assembly from 446 s to 184 s, with the same non-zeros; a uniform `13 / 10` layout needs 190 s. The import
+matching of the binary spaces benefits in the same way.
 
-- the NS CI2 import layout (nucleus and compactified domain at `11 / 10`, the adapted pair at `13 / 10`) went from
-  446 s to 184 s of Jacobian assembly, with the same non-zeros;
-- a uniform `13 / 10` layout needs 190 s.
-
-The binary spaces' import matching benefits from the same change.
-
-**Fix found while porting.** `Eq_first_integral::do_nbr_conditions` counted every domain's conditions on the base of
-the first domain. This was out of range once the angular orders differed, and is fixed.
+**First integral.** `Eq_first_integral::do_nbr_conditions` counts the conditions of each domain on that domain's own
+spectral base, so the domains of a star may differ in angular orders.
 
 ## 3. Domain layouts of the solvers
 
@@ -258,8 +255,8 @@ The shells are equally spaced in `[RMID, ROUT]` (`set_isolated_BH_bounds`).
 
 **Excision radius (derived).** The conformal metric is flat, `gamma_ij = Psi^4 f_ij` (arXiv:2103.09911 eq. (6)). A
 coordinate sphere of radius `r` with nearly constant `Psi` therefore has area `4 pi Psi^4 r^2`, i.e. areal radius
-`R = Psi^2 r` (arXiv:0805.4192 eq. (64)). A horizon of irreducible mass `M_irr` has `R = 2 M_irr`. So `r_h ~ 2 M / Psi^2`, and
-`RIN = M / Psi^2 ~ r_h / 2`.
+`R = Psi^2 r` (arXiv:0805.4192 eq. (64)). A horizon of irreducible mass `M_irr` has `R = 2 M_irr`. For moderate spins
+`M_irr` is close to the Christodoulou mass `M`, so `r_h ~ 2 M / Psi^2` and `RIN = M / Psi^2 ~ r_h / 2`.
 
 The uniform regrid (`BH_XCTS_base::write_uniform_regrid`) sets the bounds from the solution:
 
@@ -283,12 +280,12 @@ near the new excision surface never picks up the zero excised values.
 Domains 1-2 are the adapted pair. Inner shells between the nucleus and domain 1 (`n_inner_shells`) are a binary
 setting (§3.4).
 
-**Setup** (`NS_XCTS_setup.hpp`, `setup_ns_config_from_TOV.hpp`). A TOV star of the requested ADM mass gives the radius
-`R`, and
+**Setup** (`NS_XCTS_setup.hpp`, `setup_ns_config_from_TOV.hpp`). A TOV star of the requested ADM mass
+(or baryonic mass, central density or central enthalpy) gives the radius `R`, and
 
     RMID = R,  RIN = R / 2,  ROUT = 2 R
 
-Above `M_TOV` the bounds follow the maximum-mass star (§5). `set_NS_bounds` places:
+For a mass above 0.99 `M_TOV`, `RIN` and `ROUT` follow the bounds star of §5 instead. `set_NS_bounds` places:
 
 - inner shells, if any, in the outer 20 % of `[RIN, RMID]`;
 - the outer shells equally in `[RMID, ROUT]`.
@@ -300,19 +297,19 @@ Above `M_TOV` the bounds follow the maximum-mass star (§5). `set_NS_bounds` pla
 
 The golden-ratio outer bound is the "fitted" `R_OUT` of §4.2.
 
-NS_DIFFROT (arXiv:2601.05176) uses the NS_XCTS spaces, regrids and refinement. Its rotation stages are the solver's
-own.
+NS_DIFFROT (arXiv:2601.05176) uses the NS_XCTS spaces, regrids and refinement. It adds a stage for differential
+rotation.
 
 ### 3.3 NS_isotropic
 
 The quasi-isotropic 2D solver (arXiv:2601.05176) uses `Space_polar_adapted`:
 
 - `N_r = N_theta = res`, no phi;
-- shells whose radii double outward.
+- `NSHELLS` shells outside `ROUT`, each with twice the outer radius of the one before (the regrid of the
+  differential-rotation stage uses the golden ratio instead of 2).
 
-Its resolution steps also follow the ladder. It is not refined: its output is regression-tested only. Its setup puts
-`ROUT` at the golden ratio times the TOV radius (NS_XCTS: 2), and above 0.99 `M_TOV` at that multiple of the radius
-of the bounds star of §5.
+Its resolution steps also follow the ladder. It is not refined. Its setup puts `ROUT` at the golden ratio times the
+TOV radius (NS_XCTS: 2 times), or, above 0.99 `M_TOV`, at the golden ratio times the radius of the bounds star of §5.
 
 ### 3.4 Binaries (BBH, BNS, BHNS, BNS head-on)
 
@@ -346,11 +343,12 @@ Under per-domain orders:
 - Companion shells (`set_arb_boundsv3`):
   - inner shells of a star split `[RIN, RMID]` evenly (with the outer-20 % placement of `set_NS_bounds`, the surface
     shell was too thin for the first free-surface binary stage, which diverged);
-  - outward of the surface, the shells are placed from the radial second derivative `f` of the conformal factor on
-    the x axis: `r_{i+1} = r_i (2 - exp f(r_i)) MIN_SHELL_DR`, starting from the equatorial surface radius, up to
-    `ROUT`.
+  - outside the surface, the shells are placed from the radial derivative `f = dPsi/dr` of the conformal factor on
+    the x axis: `r_{i+1} = r_i (2 - exp f(r_i)) MIN_SHELL_DR`, starting from the equatorial surface radius. The
+    placement stops when `|f| <= 1e-5` or when `ROUT / r` falls below the golden ratio.
 
-  This is an empirical rule, not derived. It puts thinner shells where `Psi` curves most.
+  This is an empirical rule, not derived. `Psi` falls outward (`f < 0`), so the ratio of successive radii is
+  `MIN_SHELL_DR` where `Psi` is flat and grows, to at most twice that, where `Psi` falls steeply.
 - Outer shells at `REXT (1 + e / 4)`, `e = 0 .. OUTER_SHELLS`.
 
 **Initial binary layout with refinement on** (`initial_layout_from_isolated`, `orders_from_isolated`). The isolated
@@ -359,15 +357,14 @@ domains it overlaps:
 
 - holes are compared in units of their horizon radius, stars at their own radii;
 - a star's adapted pair takes the larger angular orders of the two;
-- its nucleus takes at least the pair's orders;
+- its nucleus takes at least the angular orders of the pair and of the isolated nucleus;
 - everything is raised to at least the binary's `res` (`raise_to`).
 
 The bispheric and outer domains start at `res`.
 
 A BNS or BHNS star with inner shells has no layout: `has_layout()` is false, and the binary keeps the uniform space.
-Refinement does not support it: with `refine on` such a config is rejected at start-up (`require_refinable_companions`,
-a `Collective_error`), before any solve. The check sits in one place, so that inner shells can be added to the
-binary layouts later.
+Refinement does not support it: with `refine on` such a config is rejected at start-up, before any solve
+(`require_refinable_companions`, a `Collective_error`).
 
 **Coordinates of a binary.** The spaces are centred at the Kadath origin, with the companions on the x axis. The
 centre of mass is the Kadath point `(-com, comy)` (`com`, `comy` in the `binary` section): the eccentricity-reduction
@@ -395,18 +392,26 @@ BBH, BNS and BHNS share one helper, `FUKA_XCTS_Binary_base::write_uniform_regrid
 - unless `USE_CONFIG_VARS`, the companions' radii come from the solution (`update_config_BH_radii`,
   `update_config_NS_radii`);
 - then `REXT = 2 DIST`, the companion `ROUT` and `MIN_SHELL_DR` of §3.4;
-- shells from `set_arb_boundsv3` on the solution's own `d^2 Psi / dr^2`.
+- shells from `set_arb_boundsv3` on the solution's own `dPsi/dr`.
 
-Before 3.0.0 each binary had its own variant, and BNS had no resolution check. The odd-resolution check of v2.x let
-`res 15` through, although its `N_phi` 14 is not admissible. Every solver now calls the one admissibility check
-(§1.3).
+Every regrid runs the admissibility check of §1.3 first.
 
-**One resolution-stepping rule.** `FUKA_XCTS_Binary_base::solve_stages` solves the enabled stages in their order and steps the resolution
-(`step_resolution_or_fit`: regrid and solve that stage again at each step) after each enabled stepping stage of the
-solver (`Binary_resolution_stepping`): BNS `TOTAL` and `HEADON` (with the same-resolution fit of §4.2), BHNS
-`TOTAL_BC`, BBH none, i.e. its last enabled stage. If none of a solver's stepping stages is enabled, the last enabled
-stage steps. Stages before the first stepping stage are solved at the initial resolution only, the stages after it at
-the final one. Before 3.0.0 each binary driver had its own loop; the standard stage sets step as before.
+**One resolution-stepping rule.** `FUKA_XCTS_Binary_base::solve_stages` solves the enabled stages in their order. After
+each enabled *stepping stage* it steps the resolution (`step_resolution_or_fit`: regrid and solve that stage again at
+each step). The stepping stages of a solver (`Binary_resolution_stepping`) are:
+
+| solver | stepping stages | if none of them is enabled |
+|---|---|---|
+| BBH | the last enabled stage | - |
+| BNS | `TOTAL`, `HEADON` (with the same-resolution fit of §4.2) | no steps |
+| BHNS | `TOTAL_BC` | no steps |
+
+The BNS and BHNS stepping stages are those that solve hydrostatic equilibrium. The later stages (BNS `TOTAL_BC` and
+`ECC_RED`, BHNS `ECC_RED`) only rescale the matter and never step. Without an enabled stepping stage, a run whose
+resolution is below the final one stops with a `Collective_error`, and refinement is skipped with a warning.
+
+Stages before the first stepping stage are solved at the initial resolution only, stages after the last one on its
+final (refined) grid.
 
 ### 4.2 Same-resolution regrid and the fitted outer radius
 
@@ -425,16 +430,17 @@ When the fit applies:
 
 - **NS** (also NS_DIFFROT and the BNS / BHNS star companions): only in the last enabled stage, only when no resolution
   step follows, once per stage launcher. In a sequence, the first element fits and the next ones do not.
-- **BNS**: TOTAL and HEADON fit after a real solve. TOTAL_BC and ECC_RED keep the decomposition they start from.
-- **BH, BBH, BHNS**: have no same-resolution regrid. BHNS changes only through its star companion.
+- **BNS**: TOTAL and HEADON fit after a solve, but not when a converged solution was reused. TOTAL_BC and ECC_RED keep
+  the decomposition they start from.
+- **BH, BBH, BHNS**: no same-resolution regrid. In a BHNS only the isolated star is fitted this way.
 
 Recorded effect (single-resolution runs below `M_TOV`):
 
 - default NS star (Togashi, `M_ADM` 1.4): `R_OUT` 12.68332 to 10.24701;
 - `t210r9`: rest mass changes by 5.4e-5, `Omega` by 2.3e-3. Both are within the res-9 truncation.
 
-Runs with a resolution step, and all stars above `M_TOV`, were unchanged to the printed digits. The price is one more
-solve of 2-3 Newton iterations.
+Runs with a resolution step, and all stars above `M_TOV`, were unchanged to the printed digits. The fit costs one
+more solve of 2-3 Newton iterations.
 
 ## 5. Stars above the maximum TOV mass
 
@@ -443,7 +449,7 @@ A star above `M_TOV` (a supramassive star, held up by rotation) has no TOV count
 `supramassive_setup_fraction` (0.99) times the TOV maximum, ADM mass for `madm`, baryonic mass for `mb_fixed`
 (`tov_setup_star_t`: `NEAR_MAXIMUM` below the maximum, `ABOVE_MAXIMUM` above it):
 
-1. **Set up below `0.99 M_TOV`.** The domain bounds follow the *bounds star*, the TOV star with
+1. **Setup below `0.99 M_TOV`.** The domain bounds follow the *bounds star*, the TOV star with
    `supramassive_bounds_density_fraction` (0.99) times the central density of the maximum-mass star: `RIN = R / 2`,
    `ROUT = rout_factor R` (`rout_factor` 2 for NS, the golden ratio for the 2D isotropic setup). The static star is
    set up at 0.99 times the mass of the bounds star, spun up, and its mass is then raised to the target in the last
@@ -457,18 +463,18 @@ A star above `M_TOV` (a supramassive star, held up by rotation) has no TOV count
    for APR4). It stalled at residuals of 1e-4 to 3e-2 (cases `xs0`, `xa0`), while stars 0.3-1.3 % lower converged in
    6-8 iterations (`xs3`, `xa1`).
 
-2. **TOV scan inside the EOS table.** `MargheritaTOV::solve_for_mass` scans the central density up to `min(1e-2, rho_max)` of the
-   table. Past the last entry the cold table saturates, the TOV integration builds a constant-density core, and the
-   mass rises again.
+2. **TOV scan inside the EOS table.** `MargheritaTOV::solve_for_mass` scans the central density up to
+   `min(1e-2, rho_max)`, with `rho_max` the largest density of the table. Past the last entry the cold table saturates,
+   the TOV integration builds a constant-density core, and the mass rises again.
 
-   Example, BHBlp table (`rho_max` 3.23e-3): the old scan to 1e-2 found a spurious maximum of 2.13805 outside the
-   table. The setup star then had `h_c` 5.0, while the table ends at 2.06, and the solve hit NaN. The in-table
-   `M_TOV` is 2.10082.
+   Example, BHBlp table (`rho_max` 3.23e-3): a scan to 1e-2 finds a spurious maximum of 2.13805 outside the table. The
+   setup star then has `h_c` 5.0, while the table ends at 2.06, and the solve produces NaN. The `M_TOV` inside the
+   table is 2.10082.
 
 3. **Minimum resolution 11** (`supramassive_min_resolution`, `NS_XCTS_driver.cpp`). A requested final resolution
-   below 11 is raised to 11, and rank 0 prints `Note: Madm = ... is above M_TOV, final resolution raised from 9 to
-   11`. The mass jump at res 9 converged only for some choices of `RIN` / `ROUT`. With the step to 11, the normal
-   fitted regrid of §4.2 applies (no special guard).
+   below 11 is raised to 11, and rank 0 prints `Note: the mass lies near or above the maximum TOV mass, final
+   resolution raised from 9 to 11`. At res 9 the step to the target mass converged only for some choices of `RIN` /
+   `ROUT`. The regrid of the step to 11 fits the bounds to the solution as in §4.2.
 
 4. **Setup at resolution 9** (`supramassive_setup_resolution`). A star requested without a resolution step at a
    resolution above 9 (initial = final, e.g. 11) is set up at 9 and steps to the requested resolution (a note is
@@ -476,9 +482,9 @@ A star above `M_TOV` (a supramassive star, held up by rotation) has no TOV count
    res 11 on the setup bounds did not.
 
 Known limit: Togashi 2.42 / chi 0.52 lies on the maximum mass of the chi 0.52 sequence (the turning point). The
-maximum is 2.4203 at resolution 11, where the star converges, and 2.414-2.417 at resolutions 13 and 17, where no
-such star exists and the step from 11 diverges (also with the setup of v2.x, R_OUT and the linear solver make no
-difference). Stars a few 1e-3 below the maximum for their spin converge at every resolution tested.
+maximum is 2.4203 at resolution 11, where the star converges, and 2.414-2.417 at resolutions 13 and 17, where no such
+star exists and the step from 11 diverges, whatever the setup, `R_OUT` or linear solver. Stars a few 1e-3 below the
+maximum for their spin converge at every resolution tested.
 
 Recorded results, against the setup of v2.x:
 
@@ -501,14 +507,14 @@ whatever its number of shells. Do not set `refined_layout` by hand.
 
 ## 7. Layout tables
 
-Every regrid and every refinement pass prints one table (`print_layout_table`):
+Every regrid and every refinement pass prints a table (`print_layout_table`):
 
 - per domain:
   - index and type;
-  - region (binaries: hole / star 1 or 2, bispheric, outer);
-  - `r_in`, `r_out`;
+  - for a refined binary layout, the region (`object 1`, `object 2`, `bispheric`, `outer`);
+  - `r_in`, `r_out` (a uniform regrid that moves `r_out` shows the old and the new value);
   - the orders before and after;
-  - for a refinement, "split of d" for the halves of a split shell;
+  - `split of d<i>` for the pieces of a split domain, `new domain` for a domain a uniform regrid adds;
 - then the points (§1.5) and the dense-block cost `sum points^2`, before and after.
 
 Each MUMPS solve prints its own block (newton_solvers_theory.md).
@@ -525,8 +531,8 @@ Recorded layouts (points per field):
 - **[Kadath]** P. Grandclément, "Kadath: a spectral solver for theoretical physics", J. Comput. Phys. 229, 3334
   (2010), arXiv:0909.1228. Secs. 2.1, 2.3 (domains), 3.1 (spectral convergence, power law and Gibbs), 3.2 (bases),
   4.2 (matching), 5 (Jacobian).
-- **[FUKA]** L. J. Papenfort, S. D. Tootle, P. Grandclément, E. R. Most, L. Rezzolla, "A new public code for initial data
-  of unequal-mass, spinning compact-object binaries", Phys. Rev. D 104, 024057 (2021), arXiv:2103.09911. Eq. (6)
+- **[FUKA]** L. J. Papenfort, S. D. Tootle, P. Grandclément, E. R. Most, L. Rezzolla, "A new public code for initial
+  data of unequal-mass, spinning compact-object binaries", Phys. Rev. D 104, 024057 (2021), arXiv:2103.09911. Eq. (6)
   (conformal flatness).
 - **[FUKA-DR]** S. D. Tootle, T. P. Jacques, M. Cassing, "A new code for computing differentially rotating neutron
   stars", arXiv:2601.05176 (2026). The NS_isotropic and NS_DIFFROT solvers.
@@ -538,6 +544,6 @@ Recorded layouts (points per field):
 - **[LOPC]** G. Lovelace, R. Owen, H. P. Pfeiffer, T. Chu, "Binary-black-hole initial data with nearly-extremal
   spins", Phys. Rev. D 78, 084017 (2008), arXiv:0805.4192. Eq. (64) (`R = psi^2 r`).
 - **[Celephais]** H.-J. Kuan, "Celephais: efficient spectral initial data code for precessing compact binaries",
-  arXiv:2608.07653 (2026). Matching of different angular orders.
+  arXiv:2608.07653v2 (2026). Sec. IV (matching of different angular orders).
 - **[FFTW]** M. Frigo, S. G. Johnson, FFTW 3 manual, section "Real-to-Real Transforms" (preferred sizes
   `2^a 3^b 5^c 7^d 11^e 13^f`; `n - 1` for REDFT00), https://www.fftw.org/fftw3_doc/.

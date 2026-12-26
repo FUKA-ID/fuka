@@ -14,6 +14,7 @@
 #include "Configurator/config_binary.hpp"
 #include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
+#include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "kadath_bin_bh.hpp"
@@ -281,7 +282,6 @@ static int code_main(int argc, char** argv) {
     }
     std::cout << header + " Binary " + header + '\n'
               << FORMAT1 << std::fixed
-              << "ORDERS = " << bco_utils::space_resolution(space) << "\n"
               << FORMAT1 << "Q = " << M2 / M1 << std::endl
               << FORMAT1 << std::setprecision(2)
               << "Separation = " << bconfig(DIST) << " [" << bconfig(DIST) / mch
@@ -304,7 +304,12 @@ static int code_main(int argc, char** argv) {
               << std::endl
               << FORMAT << "COMy = " << bconfig(COMY) << ", A-COMy = " << COMy
               << std::endl
-              << FORMAT << "A-COMz = " << COMz << std::endl;
+              << FORMAT << "A-COMz = " << COMz << "\n\n";
+
+    FUKA_Solvers::refinement::print_layout_table(
+        "Resolution Layout",
+        space,
+        space);
 
     return EXIT_SUCCESS;
 }

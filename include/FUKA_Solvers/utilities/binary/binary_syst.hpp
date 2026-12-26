@@ -178,37 +178,6 @@ inline void add_momentum_integrands(System_of_eqs& syst, int const ndom) {
 }
 
 /**
- * @brief Orbital frequency and radial velocity of the eccentricity reduction:
- * 3.5PN estimates when ADOT or ECC_OMEGA is unset or USE_PN is on, otherwise
- * the configured ECC_OMEGA.
- *
- * @tparam config_t binary Configurator type
- * @param bconfig binary configuration; GOMEGA and ECC_OMEGA (and ADOT from
- * the PN estimate) are set
- * @param rank MPI rank (rank 0 reports the PN estimate)
- * @param M1, M2 companion masses for the PN estimate
- */
-template <class config_t>
-void set_ecc_red_orbit(config_t& bconfig,
-                       int const rank,
-                       double const M1,
-                       double const M2) {
-    if (std::isnan(bconfig.set(FUKA_Config::BIN_PARAMS::ADOT)) ||
-        std::isnan(bconfig.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA)) ||
-        bconfig.control(FUKA_Config::CONTROLS::USE_PN)) {
-        ::Kadath::bco_utils::KadathPNOrbitalParams(bconfig, M1, M2);
-        if (rank == 0)
-            std::cout << "### Using PN estimate for adot and omega! ###"
-                      << std::endl;
-        bconfig.set(FUKA_Config::BIN_PARAMS::ECC_OMEGA) =
-            bconfig(FUKA_Config::BIN_PARAMS::GOMEGA);
-    } else {
-        bconfig.set(FUKA_Config::BIN_PARAMS::GOMEGA) =
-            bconfig(FUKA_Config::BIN_PARAMS::ECC_OMEGA);
-    }
-}
-
-/**
  * @brief Orbital shift B^i = beta^i + ome * Morb^i (+ adot * comr^i for the
  * eccentricity reduction). Morb rotates about the center of mass
  * (-xaxis, yaxis) (yaxis = 0 without with_yaxis); comr is the position

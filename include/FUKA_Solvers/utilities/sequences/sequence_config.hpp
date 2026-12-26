@@ -16,6 +16,7 @@
 #include <cmath>
 #include <string>
 
+#include "FUKA_Solvers/utilities/config/config_utils.hpp"
 #include "FUKA_Solvers/utilities/sequences/sequence_utilities.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
 
@@ -38,7 +39,7 @@ void copy_sequence_settings(config_t& seqconfig, config_t& bconfig) {
     using namespace ::Kadath::FUKA_Config;
     // only modified settings: the remaining defaults are needed to build the
     // sequence
-    for (auto idx = 0; idx < SEQ_SETTINGS::NUM_SEQ_SETTINGS; ++idx)
+    for (auto idx : SEQ_SETTINGS_ARY)
         if (!std::isnan(seqconfig.seq_setting(idx)))
             bconfig.seq_setting(idx) = seqconfig.seq_setting(idx);
     for (auto idx : CONTROLS_ARY)
@@ -92,6 +93,7 @@ config_t generate_sequence_config(config_t& seqconfig, std::string outputdir) {
  * @param bco_types object types ("ns" or "bh")
  * @param outputdir output directory
  * @return the full config, file name `<outputdir>/initbin.info`
+ * (binary_guess_name)
  */
 template <class config_t>
 config_t binary_generate_sequence_config(config_t& seqconfig,
@@ -104,7 +106,7 @@ config_t binary_generate_sequence_config(config_t& seqconfig,
     config_t bconfig;
     bconfig.initialize_binary(bco_types);
     bconfig.set_defaults();
-    bconfig.set_filename(outputdir + "/initbin.info");
+    bconfig.set_filename(outputdir + "/" + binary_guess_name + ".info");
     sequence_detail::copy_sequence_settings(seqconfig, bconfig);
     for (auto idx : BIN_PARAMS_ARY)
         if (!std::isnan(seqconfig.set(idx)))

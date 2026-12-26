@@ -1,17 +1,22 @@
 \mainpage FUKA Initial Data
 # FUKA solvers
 
-Author(s)    : Samuel D. Tootle,  L. Jens Papenfort  
-Maintainer(s): Samuel D. Tootle - tootle@itp.uni-frankfurt.de  
-License      : GPLv3+ for all other code  
+Author(s)    : Samuel D. Tootle,  L. Jens Papenfort
+Maintainer(s): Samuel D. Tootle - tootle@itp.uni-frankfurt.de
+License      : GPLv3+ for all other code
 
 ---
 
 # 1. Overview
 
+FUKA is a suite of initial data solvers that aims to produce highly
+accurate solutions via robust solvers. While FUKA gives options on the
+physics, there is little control over the solver, by design. If it
+doesn't work, please submit an issue.
+
 FUKAv2 was a rewrite of the original initial data (ID) solvers that were made publicly
 available in 2021.  Although portions of the original codes have been reused, a significant
-overhaul of the solvers has been done not only to make the interface more accessible to the user, 
+overhaul of the solvers has been done not only to make the interface more accessible to the user,
 but to also provide a coherent interface between the isolated and binary solvers.
 
 Aside from the abstraction and interface, the key component that makes the v2 binary solvers
@@ -20,26 +25,31 @@ to construct the "initial guess" for the binary solver.  This allows *nearly* ar
 to be constructed from scratch without iterative changes to the binary objects as was required in
 the FUKAv1 binary solvers.
 
-The *nearly* caveat is a function not only of resolution, but also the domain decomposition 
-near the excision or stellar surfaces due to Gibbs phenomena that occur.  In the vast majority of test
-cases this does not prohibit the construction of ID even at extreme mass ratios `q^{-1} > 20`.
-It remains an on-going effort to optimize the domain decomposition to minimize these effects.
+FUKAv3 takes this a step further.  By leveraging a Newton-Krylov solver
+with MUMPS direct solver and preconditioner, it is now possible to
+compute solutions using adaptive refinement on consumer hardware. While
+large memory may still be needed for the highest possible refinement,
+(near) production quality initial data can be obtained for a variety of
+isolated and binary systems on laptop and desktop computers.  HPC can
+benefit speed as well as large memory capacities to test the limits of
+spectral accuracy for a given solution, which would benefit systems of
+high mass asymmetry.
 
 # 2. Nomenclature and Units
 
 - In all FUKA solvers we work in geometric units such that `G = c = 1` unless otherwise specifically stated [^1]
 - There will be mentions of *implicit solutions* throughout the various solver READMEs.  Each subsequent stage for
-a given solver builds on the solution of previous stages.  These solutions usually have some useful characteristics 
-(e.g. a non-rotating TOV solution prior to generating a rotating one; all stages of the isolated solutions when generating binary ID) 
-which can be reused or analyzed later. However, these solutions do not match what has been requested by the user, 
+a given solver builds on the solution of previous stages.  These solutions usually have some useful characteristics
+(e.g. a non-rotating TOV solution prior to generating a rotating one; all stages of the isolated solutions when generating binary ID)
+which can be reused or analyzed later. However, these solutions do not match what has been requested by the user,
 they are simply a consequence of the ID solving process.
 - In the case of binary ID, we use the convention throughout the documentation and within the FUKA solvers that `q <= 1`
-- When fixing the spin, it is common to use the dimensionless spin parameter `chi = S / M^2` where 
+- When fixing the spin, it is common to use the dimensionless spin parameter `chi = S / M^2` where
     - S is the spin angular momentum as measured (quasi)-locally on the compact object
-    - `M` is the compact object's gravitational mass.  
+    - `M` is the compact object's gravitational mass.
         - In the case of NS ID, `M` is the ADM mass as computed from the isolated solution for a given rest mass and spin
         - In the case of BH ID, `M` is the Christodoulou mass
-- For details on the formulations used within these solvers, please review the original [publication](https://arxiv.org/abs/2103.09911) 
+- For details on the formulations used within these solvers, please review the original [publication](https://arxiv.org/abs/2103.09911)
 
 [^1]: There exists a variable in the config file call `qpig` which is equivalent to `4*PI*G`.  This was originally designed to allow an arbitrary rescaling of the system of equations, matter, etc; however, this has not been implemented consistently as there was no clear benefit other than confusion when working in different unit systems
 
@@ -51,8 +61,8 @@ The solvers in `codes/FUKA`:
 |---|---|
 | [BH](BH/README.md) | isolated spinning black hole (optionally with a linear boost, `linboost` stage) |
 | [NS](NS/README.md) | isolated non-rotating and uniformly rotating neutron star |
-| [NS_DIFFROT](NS_DIFFROT/README.md) (beta) | isolated differentially rotating neutron star (XCTS) |
-| [NS_isotropic](NS_isotropic/README.md) (beta) | rotating and differentially rotating neutron star in quasi-isotropic coordinates (2D) |
+| [NS_DIFFROT](NS_DIFFROT/README.md) | isolated differentially rotating neutron star (XCTS) |
+| [NS_isotropic](NS_isotropic/README.md) | rotating and differentially rotating neutron star in quasi-isotropic coordinates (2D) |
 | [BBH](BBH/README.md) | binary black hole |
 | [BNS](BNS/README.md) | binary neutron star |
 | [BHNS](BHNS/README.md) | black hole - neutron star binary |
@@ -66,7 +76,7 @@ The solvers are structured as follows:
     3. `src` directory contains the relevant source files:
         - `solve.cpp`: the one and done solve code for each solver
         - `reader.cpp`: the reader can provide diagnostics from ID solutions that are computed from the ID
-2. The related `solve.cpp` in most cases is simply a frontend with minimal functionality.  
+2. The related `solve.cpp` in most cases is simply a frontend with minimal functionality.
 Most of the business is stored in `$HOME_KADATH/include/FUKA_Solvers`: one directory per solver (`BH_XCTS`, `NS_XCTS`,
 `NS_isotropic`, `BBH_XCTS`, `BNS_XCTS`, `BHNS_XCTS`) and the code they share in `utilities/` (among them the parameter
 sequences in `utilities/sequences`, with `bco_sequence` for the mass and spin fixing values of a compact object, and the system-of-equations tools of the readers in `utilities/fuka_syst`)
@@ -82,7 +92,10 @@ names it. Any other error prints `Error on rank <r>: <message>` (also from a ran
 ends all ranks through `MPI_Abort` with `EXIT_FAILURE`, so no rank is left waiting.
 5. Converged solutions are named `<SOLVER>_<STAGE>.<physical parameters>.s<nshells>.r<res>` (isolated objects) or
 `<SOLVER>_<STAGE>.<physical parameters>.q<q>.r<res>` (binaries). A previous solution is reused only if its name, and
-for binaries its companions' shell counts, match.
+for binaries its companions' shell counts, match. Solutions of the eccentricity
+reduction stage (`ecc_red`) also carry the orbit, `.q<q>.o<ecc_omega>.a<adot>.r<res>`. This stage is always solved, never
+reused, with the `adot` and `ecc_omega` of the config file even when an earlier stage is reused (3.5PN estimates if one of
+them is not set or `use_pn` is on, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`).
 6. Unit tests: `codes/tests/fuka_solvers` (solver utilities and refinement layouts) and `codes/tests/newton_sparse`
 (sparse Newton solvers), each with a README.
 
@@ -133,44 +146,52 @@ Out-of-core lowers the factorization memory of every rank, not the analysis memo
 
 ## Memory
 
-The memory of a run is the sum of two parts:
+The memory of a run has two parts:
 
-1. Every MPI rank holds the whole numerical space and system of equations. This part grows with the
-   resolution and the number of domains and is the same for all three solvers. Measured: about 0.2 GB per
-   rank for an isolated BH or NS at resolution 9, 0.35 GB at resolution 13, and 0.5 GB per rank for the
-   default binaries.
-2. The linear solver. Dense ScaLAPACK needs about 40 n^2 bytes in total (n unknowns: 46 GB for n = 34,815),
-   independent of the number of ranks. Newton-Krylov and MUMPS store the sparse factors (0.1-0.7 GB for the
-   cases below) and rank 0 additionally holds the sparsity pattern for the MUMPS analysis and the gathered
-   sample of large entries, so the first node needs more memory than the others. Rank 0 peak, distributed
-   vs `KADATH_MUMPS_INPUT=centralized` (both without analysis by blocks): BBH res 11 6.6 vs 10.7 GB, BHNS res 11
-   11.9 vs 18.7 GB; the analysis by blocks (default) lowers rank 0 by another 71-83 % on the binary CI runs (BBH
-   8.7 -> 1.8 GB, BNS 10.7 -> 3.0 GB, BHNS 11.4 -> 1.9 GB on 80 ranks) and the runs are 7-8 % faster;
-   the other ranks about 0.9-1.3 GB each. The table below was measured with centralized input.
+1. Every MPI rank holds the whole numerical space and system of equations, so this part grows with the number of
+   ranks `R` (and somewhat with the size of the problem).
+2. The linear solver: the MUMPS factors, its work space and the distributed Jacobian. This part depends on the
+   problem only, not on `R`.
+
+A conservative estimate of the peak memory of a run, for the sparse solvers (the default), is
+
+    total memory   = 1.25 x [ R x (0.4 + 0.09 ID_FAC) + 6 ID_FAC ]  GB
+    memory per rank = total memory / R
+
+where `ID_FAC` (GB) is the size of the MUMPS factors of the largest system the run solves. It depends on the type of
+initial data and on how far refinement goes; the values below are the largest seen for fully refined solutions of
+the example configurations at `res 9`, unless stated otherwise:
+
+| Initial data | `ID_FAC` | 8 ranks | 40 ranks | 80 ranks | 160 ranks |
+|---|---|---|---|---|---|
+| BH | 0.5 GB | 1.0 / 8 GB | 0.7 / 26 GB | 0.6 / 48 GB | 0.6 / 93 GB |
+| NS | 1.2 GB | 1.8 / 14 GB | 0.9 / 34 GB | 0.7 / 60 GB | 0.7 / 111 GB |
+| NS_DIFFROT (`res 13`) | 10 GB | 11 / 88 GB | 3.5 / 140 GB | 2.6 / 205 GB | 2.1 / 335 GB |
+| BBH, BNS, BHNS | 14 GB | 15 / 122 GB | 4.7 / 188 GB | 3.4 / 271 GB | 2.7 / 437 GB |
+| BHNS (`res 11`) | 22 GB | 24 / 189 GB | 7.1 / 284 GB | 5.0 / 403 GB | 4.0 / 641 GB |
+
+Each entry is memory per rank / total memory. For example, a fully refined BNS on 2 nodes of 40 ranks needs about
+3.4 GB per rank, 271 GB in all, about 136 GB per node. Without refinement the factors are 5-20 times smaller (BH
+0.03, NS 0.15, BBH 0.5-1, BNS and BHNS 2 GB at `res 9`), and the formula gives the memory of the unrefined solve.
+The bracket is a fit to 16 measured runs (8 to 400 ranks); no run used more than 1.22 times the fit, so with the
+factor 1.25 the estimate is above every measured run and well above most.
+
+To size a run from an earlier one, read `ID_FAC` from its log: the largest `factors ... entries` of a `MUMPS ----
+sparse direct solve` block, times 8 bytes. A refinement pass multiplies it by about the growth of the layout's
+`sum points^2` printed with each pass; the binaries print a memory estimate of the fully refined grid before their
+first solve.
 
 The solvers print the peak memory per rank, per node and in total after every Newton step
-(`Memory high-water mark (VmHWM)`), which is the quantity to size a run with.
+(`Memory high-water mark (VmHWM)`). It is the peak of the whole run so far, not of the current solve: after a
+refinement pass that did not fit in memory, or a reverted one, the later lines still show that pass's peak.
 
-Measured peak memory and wall time (192 GB, 40-core nodes; `outer_shells` adds domains around the binary):
-
-| Case | n (largest stage) | ranks | Krylov: total / first node | MUMPS: total | ScaLAPACK: total |
-|---|---|---|---|---|---|
-| BH, res 9 | 10,471 | 40 | 7.0 GB | 7.1 GB | 10.8 GB |
-| BH, res 11 | 20,249 | 40 | 9.1 GB | 9.8 GB | 23.9 GB |
-| BH, res 13 | 34,815 | 40 | 14.0 GB | 14.5 GB | 59.9 GB |
-| BBH, res 9 | 33,878 | 80 | 38 GB / 19 GB | 50 GB | 85 GB (res 7) |
-| BBH, res 9, 2 outer shells | 39,332 | 80 | 44 GB / 24 GB | 54 GB | |
-| BBH, res 9, 4 outer shells | 44,786 | 80 | 48 GB / 27 GB | 61 GB | |
-| BBH, res 11 | 64,634 | 80 | 72 GB / 41 GB | 83 GB | (about 240 GB) |
-| BHNS, res 11 (README second run) | 98,687 | 80 | 116 GB / 59 GB | | (about 500 GB) |
-| BNS, res 11 (README second run) | 91,412 | 80 | 114 GB / 60 GB | | (about 450 GB) |
-
-Values in parentheses are estimated from the 40 n^2 bytes of the dense solver plus the replicated part.
+Dense ScaLAPACK (`KADATH_LINSOLVE=scalapack`) needs about 40 n^2 bytes in total for n unknowns (46 GB for n = 34,815),
+independent of the number of ranks, plus the replicated part.
 
 ## Choosing the number of nodes
 
-- With MUMPS the binary cases at resolution 9 to 11 run on 2 nodes (80 ranks); more ranks shorten the
-  Jacobian assembly but add 0.2-0.5 GB per rank of replicated memory.
+- Size the run with the estimate above. More ranks shorten the Jacobian assembly but add the replicated part
+  (0.4 GB or more per rank), so do not use more ranks than the memory per node allows.
 - Keep the first node's memory (`max ... GB per node` in the log) below the node memory; it is the largest.
   Rank 0 grows with the Jacobian's non-zeros: about 53 GB at 1.5e9 and 149 GB at 2.8e9 non-zeros (centralized
   input, 64-bit METIS for the latter, without analysis by blocks; distributed input lowers this by about a third,
@@ -182,8 +203,12 @@ Values in parentheses are estimated from the 40 n^2 bytes of the dense solver pl
 # 6. Refinement
 
 By default every domain of a solution has the orders of the requested resolution `res`. With refinement on, the
-converged solution of the last stage is refined from the solution itself: domains whose spectral tails or sampled
-Hamiltonian and momentum constraints are not resolved get higher orders, along the resolution ladder below.
+converged solution of the last stage is refined from the solution itself (BNS and BHNS: of the last stage that solves
+hydrostatic equilibrium, `total` / `headon` or `total_bc`; the later stages, which only rescale the matter, are then
+solved on the refined grid, as for the resolution steps; without that stage, e.g. a run of `ecc_red` alone, nothing is
+refined. A boosted NS (`binary_boost`) is never refined either, only the stationary star it starts from): domains whose
+spectral tails or sampled Hamiltonian and momentum constraints are not resolved get higher orders, along the resolution
+ladder below.
 
 A shell (from the inner adapted or homothetic shell outwards) that needs a higher radial order is split in two at the
 geometric mean of its radii, each half keeping its order, when
@@ -287,7 +312,7 @@ The settings go in `sequence_settings`. A setting that is not given, or is not p
 
 ## Output
 
-`<base>` is the file name of the converged solution of the last stage, as written without refinement:
+`<base>` is the file name of the converged solution of the refined stage, as written without refinement:
 
 - `refinement_log.txt` in the output directory records every pass: the constraints before and after, the orders
   and domains of each layout, and whether the pass was accepted or reverted.
@@ -309,10 +334,10 @@ The readers print the orders of each domain.
 
 # 7. Acknowledgements
 
-I have been developing FUKAv2 since before the initial public release in an 
+I have been developing FUKAv2 since before the initial public release in an
 effort to automate ID construction across the space of parameters.
-To that end, I am very grateful to my original collaborators 
-L. Jens Papenfort and Elias R. Most for their helpful discussions.  
+To that end, I am very grateful to my original collaborators
+L. Jens Papenfort and Elias R. Most for their helpful discussions.
 
 Furthermore, I would like to thank Konrad Topolski for being an early adopter of the v2 codes and for his continued feedback and support throughout the many changes since
 then.
@@ -321,11 +346,9 @@ then.
 
 The following are on the list of things to do based on expected level of effort:
 
-1. Rewrite exporters to make them more readable and consistent
-2. Add documentation for `PythonTools` to make them more accessible
-3. Implement solvers for BH, BBH, and BHNS that allow for maximal spinning black holes
+1. Implement solvers for BH, BBH, and BHNS that allow for maximal spinning black holes
 
 # 9. Contributing
 
 1. Feedback and bugs are always a welcomed contribution.  One can always e-mail the maintainers for issues experienced or configurations that provide challenges as this can help to diagnose limitations in the solvers
-2. Help with the current outstanding tasks is of course possible whether through code or experience with certain issues, e.g. optimizing a fix grid setup to avoid spectral artifacts.  For code contributions, forking and submitting pull requests is possible.
+2. Help with the current outstanding tasks is of course possible whether through code or experience with certain issues, e.g. optimizing a fixed grid setup to avoid spectral artifacts.  For code contributions, forking and submitting pull requests is possible.

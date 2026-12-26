@@ -56,20 +56,6 @@ static constexpr double shell_factor = std::log(1.855) /
 const double gold_ratio = (1 + std::sqrt(5.)) / 2.;
 
 /**
- * bco_utils::KadathPNOrbitalParams \n
- * 3.5 PN orbital parameters for irrotational compact object
- * This is a very rough, but useful guess for any CO
- *
- * @param[in,out] bconfig:  binary Configurator file
- * @param[in]  Madm1: ADM mass (FIXED_MADM or MCH)
- * @param[in]  Madm2: ADM mass (FIXED_MADM or MCH)
- */
-void KadathPNOrbitalParams(
-    FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,
-    double Madm1,
-    double Madm2);
-
-/**
  * bco_utils::save_to_file\n
  * Standard print config, space, and fields to their respective files
  * Config is saved to base_fname.info, space and fields in base_fname.dat
@@ -615,7 +601,7 @@ void set_BH_bounds(ary_t& bounds,
  * bco_utils::set_arb_boundsv3
  *
  * Generate bounds for the local shells around compact objects using
- * \partial_r^2(Psi) for binary initial data: RIN, the NINSHELLS shells
+ * \partial_r(Psi) for binary initial data: RIN, the NINSHELLS shells
  * inside a star (splitting [RIN, RMID] evenly), RMID, the shells found from
  * the field, ROUT.
  *
@@ -624,7 +610,7 @@ void set_BH_bounds(ary_t& bounds,
  * @param[in,out] bconfig: Configurator; RIN, RMID, ROUT, NINSHELLS and
  * MIN_SHELL_DR of the object are read, its NSHELLS (shells outside RMID) is
  * set
- * @param[in]  field: Estimate or true solution of \partial_r^2(Psi)
+ * @param[in]  field: Estimate or true solution of \partial_r(Psi)
  * @param[in]  adapted_dom_sol: domain index of the inner adapted boundary
  * @param[in]  BCOidx: index of the object in the configurator (e.g. BCO1)
  * @return bounds: vector of bounds
@@ -701,8 +687,8 @@ std::vector<double> set_arb_boundsv3(config_t& bconfig,
 
             field_r1 = field.val_point(pt_r1);
 
-            // stop looking for shells once \partial_r^2 \Psi
-            // is roughly flat
+            // stop looking for shells once \partial_r \Psi
+            // is close to zero
             // Note: this will fail at local extrema!
             if (std::fabs(field_r1) <= 1e-5 ||
                 (Rout / r1 < bco_utils::gold_ratio)) {

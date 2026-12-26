@@ -35,18 +35,20 @@ where plus and minus simply refer to their location on the x-axis.
 
 1. Generate the initial config file by running `solve` for the first time
 2. Rerun (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_bns.info`
-3. This will result in the generation of a pair of files containing the solution: `BNS_ECC_RED.togashi.30.2.0.0.2.8.q1.r09.<info/dat>`
+3. This will result in the generation of a pair of files containing the solution: `BNS_ECC_RED.togashi.30.2.0.0.2.8.q1.o<ecc_omega>.a<adot>.r09.<info/dat>`
 
 We can deconstruct the name to make it understandable:
 
 - `BNS_ECC_RED.` denotes a converged BNS solution after the eccentricity reduction stage is completed which uses
 3.5th order PN estimates for the orbital frequency and radial infall velocity. This is meant to distinguish the solution
-from earlier stages which will be discussed later.This also distinguishes it from checkpoints that can be turned on which
+from earlier stages which will be discussed later. This also distinguishes it from checkpoints that can be turned on which
 are saved to file during each iteration of the solver
 - `togashi`: the leading name of the eosfile
 - `30.2`: separation distance in geometric units!
 - `0.0.`: In this case, both NSs are not spinning
 - `2.8.q1`: the total mass `2.8` and mass ratio `1`
+- `o<ecc_omega>.a<adot>`: the orbital frequency and radial velocity parameter used in the stage (six significant
+digits), so solutions with a different orbit are kept side by side. Only the `ECC_RED` names have this part
 - `r09`: the base resolution, `9` collocation points in the radial and theta direction with `8` points in the phi direction (with refinement on, domains may have more; the reader prints the orders of each domain)
 - `info`: The info file contains all the steering parameters, values used in creating the domain decomposition, stored fields, stages, settings, and controls
 - `dat`: The dat file is a binary file that contains the numerical space and the variable fields
@@ -55,7 +57,7 @@ The default configuration for BNS has a total mass of 2.8M and non-spinning.
 Aside from the diagnostics observed during the solver stage, we can use the reader
 to verify the ID.  This can be done by running:
 
-`./bin/Release/reader BNS_ECC_RED.togashi.30.2.0.0.2.8.q1.r09.info`
+`./bin/Release/reader BNS_ECC_RED.togashi.30.2.0.0.2.8.q1.o*.r09.info`
 
 Which results in the following:
 
@@ -101,7 +103,6 @@ Central Euler Constant = -0.28321
      Integrated log(h) = +186.21312
 
 ###################### Binary ######################
-                ORDERS = d0-5 (9,9,8), d6-10 (9,9,9), d11-12 (9,9,8)
                      Q = +1.00000
             Separation = +30.20 [+10.79] (+44.61km)
          Orbital Omega = +0.00901
@@ -126,7 +127,6 @@ The only additional parameter is the `Center_COM`.  This is the coordinate cente
 "center-of-mass" of the binary or, more specifically, the location of the axis of rotation for the binary that can approximate a quasi-stationary solution.
 
 The third block contains information specifically related to the binary
-- `ORDERS`: orders `(N_r, N_theta, N_phi)` of each range of domains
 - `q`: mass ratio `q <= 1`
 - `Separation`: coordinate separation `d [d/Mtot] (d in km)`
 - `Orbital Omega`: orbital frequency of the binary
@@ -228,7 +228,7 @@ Within the full Config or the output solutions, `Fields` document the fields tha
 stages
 {
     total on        ; hydrostatic-equilibrium stage
-    ecc_red on      ; eccentricity reduction stage - hydro-rescaling with fixed `global_omega`
+    ecc_red on      ; eccentricity reduction stage - hydro-rescaling with fixed `global_omega` and `adot`
     total_bc on     ; hydro-rescaling stage with fixed `global_omega`
 }
 ```
@@ -259,9 +259,9 @@ resolution binary ID where walltimes or server failures are a concern prior to a
 - `fixed_lapse`: toggling this control enables a fixed lapse on the horizon - not recommended
 - `sequences`: this toggle is enabled by default and essentially tells the driver routine to start from scratch.
 If this is enabled when attempting to use a previous solution, the previous fields and numerical space (i.e. the `dat` file) is ignored
-- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `global_omega`
+- `use_pn`: toggle whether to always use 3.5PN estimates.  It is important to ensure this is off if the user wants to specify their own `adot` and `ecc_omega`
 parameters by hand (e.g. for iterative eccentricity reduction)
-- `resolve`: force all implicit compact object solutions to be resolved regardless of an existing previous solution
+- `resolve`: solve every stage of the binary and of its isolated compact objects again instead of reusing previous solutions. `ecc_red` is always solved again
 - `centralized_cos`: stores all implicit COs into `$HOME_KADATH/COs`
 - `refine`: refine the final solution from the solution itself (off by default); see the Refinement section of the
 [FUKA README](../README.md) for its settings and output
@@ -310,17 +310,17 @@ In the event you changed the resolution to 11pts, the solver will solve the bina
 solution in hydrostatic equilibrium has been obtained.  At this point the solution will be regridded to a higher resolution
 at which point the solver will go through all the activated stages (e.g. `TOTAL`, `TOTAL_BC`, and `ECC_RED`).
 
-This results in the converged dataset of `BNS_ECC_RED.togashi.30.2.0.0.52.3.6.q0.487603.r11.info/dat`, however, the other implicit solutions have been saved as well:
+This results in the converged dataset of `BNS_ECC_RED.togashi.30.2.0.0.52.3.6.q0.487603.o<ecc_omega>.a<adot>.r11.info/dat`, however, the other implicit solutions have been saved as well:
 
 1. `BNS_PRE.`: is the initial solution after the import of the two isolated solutions have been solved in the binary space for a fixed orbital frequency, with the COM set by the vanishing ADM linear momentum.  The hydro fields are simply rescaled to enforce the
 specified baryonic mass, but the fluid is not in hydrostatic equilibrium
 2. `BNS_TOTAL.`: this is the solution in complete hydrostatic equilibrium with the ADM linear momenta and the orbital frequency being fixed by the force-balance equations for each NS
 3. `BNS_TOTAL_BC.`: is the iterative solution such that the orbital frequency is set to a constant and the remaining linear momenta are driven to zero by varying the COM. In this stage, the fluid deviates from hydrostatic equilibrium since the orbital frequency is a constant
-4. `BNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates based on the COM obtained in the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
+4. `BNS_ECC_RED.`:  The final solution is one where the orbital frequency and radial infall velocity is fixed to either 3.5th order PN estimates matched to the ADM angular momentum of the `TOTAL_BC` stage or the values for `adot` and `ecc_omega` are used in the case of iterative eccentricity reduction
 
 We can of course verify that the ID matches our expectation using
 
-`./bin/Release/reader BNS_ECC_RED.togashi.30.2.0.0.52.3.6.q0.487603.r11.info`
+`./bin/Release/reader BNS_ECC_RED.togashi.30.2.0.0.52.3.6.q0.487603.o*.r11.info`
 
 ```
 ###################### NS_MINUS ######################
@@ -364,7 +364,6 @@ Central Euler Constant = -0.63959
      Integrated log(h) = +528.05956
 
 ###################### Binary ######################
-                ORDERS = d0-5 (11,11,10), d6-10 (11,11,11), d11-12 (11,11,10)
                      Q = +0.48760
             Separation = +30.20 [+8.39] (+44.61km)
          Orbital Omega = +0.00987
@@ -403,7 +402,7 @@ At this point, the binary numerical space and fields are constructed and the iso
 the new grid using the idea of superimposed solutions.  Specifically:
 
 - a decay parameter `decay_limit := w` is chosen such that `w = distance / 2`
-- the fields are interpolated such that the solutions decay exponetially away from each object as
+- the fields are interpolated such that the solutions decay exponentially away from each object as
 `decay_rate = exp(-(r_NS / w)^4)` where `r_NS` is the coordinate distance to the respective NS
 - The resulting value at a given point is then simply the sum of the background with the deviations computed from the isolated solutions
 
@@ -436,7 +435,6 @@ a quasi-equilibrium estimate of `global_omega` and one component of the ADM line
 it can only be done using the solution from this stage, `BNS_TOTAL.*<info/dat>`, as the initial starting point.  Reusing the solutions from the hydro-rescaling stage
 will more often than not cause the solution to diverge or lead to unphysical results in the numerical
 evolution.  Therefore, these solutions can be useful to retain.**
-to retain.**
 
 ### Automated resolution increase
 
@@ -446,19 +444,21 @@ increasing the resolution and repeating a matter-rescaling stage will result in 
 as it will include numerical errors from the interpolated solution at lower resolution!
 `PRE` is solved at the `initial_resolution`, `TOTAL_BC` and `ECC_RED` at the final one. Without a resolution increase,
 `TOTAL` is regridded once at the same resolution, so the domains follow the converged stellar surfaces. If `total` is
-not enabled, the last enabled stage carries the resolution increase (the rule all binary solvers share).
+not enabled, the resolution cannot be increased: a run whose resolution is below `res` stops with an error.
 
 ## Minimize Linear Momentum
 
 In this stage we return to simply rescaling the matter now that it has obtained a more consistent solution
 and we fix it to the current `global_omega`, however, we now minimize the x and y linear momentum components using the force-balance
-equations to determine the most accurante COM for the given binary.  This is very important prior to the eccentricity reduction
+equations to determine the most accurate COM for the given binary.  This is very important prior to the eccentricity reduction
 stage as a precise estimate of the COM is required for the post-Newtonian estimates.
 
 The output file from this stage, `BNS_TOTAL_BC.`, can be discarded when no longer needed.
 
 ## Eccentricity Reduction
 
-Using either 3.5PN estimates or, in the case of iterative eccentricity reduction, `ecc_omega` and `adot` from the config file,
+Using either 3.5PN estimates (with spin-orbit and spin-spin terms, matched to the ADM angular momentum of the previous
+stage, see `include/FUKA_Solvers/utilities/pn_orbit_theory.md`) or, in the case of iterative eccentricity reduction,
+`ecc_omega` and `adot` from the config file,
 a final stage of matter rescaling is performed based on the changes introduced by `ecc_omega` and `adot`.  This is the recommended
 solution to use for evolutions and it is stored with a filename title of `BNS_ECC_RED.*<info/dat>`

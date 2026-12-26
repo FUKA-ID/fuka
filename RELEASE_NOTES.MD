@@ -17,7 +17,8 @@ part of this release.)
 * An exporter-only library for evolution codes and the Python readers (no MPI, ScaLAPACK or MUMPS).
 * Errors end a run with one message and a non-zero exit code on every rank.
 * Binaries: the eccentricity-reduction expansion is centred on the centre of mass, and every exporter puts the
-  evolution origin there.
+  evolution origin there. The default orbit of the eccentricity reduction is a 3.5PN estimate with spins, matched to
+  the ADM angular momentum of the quasi-equilibrium solution.
 
 ### Upgrading from v2.4
 1. **Rebuild the library first, then every code.** The codes load the library's build record
@@ -72,6 +73,7 @@ part of this release.)
      mass_fixing)`; `solve_NS_ISO_from_XCTS_config` -> `NS_XCTS_setup_from_isotropic`
    * `bco_utils::print_constant_space_resolution` -> `bco_utils::print_space_resolution`; the unused
      `bco_utils::set_arb_bounds` and `bco_utils::gen_shell_bound_radius` are removed (use `set_arb_boundsv3`)
+   * `bco_utils::KadathPNOrbitalParams` is removed: use `bco_utils::pn_orbit` (`pn_orbit.hpp`)
    * NS_isotropic: `Solver`, `ns_isotropic_*_solver` -> `NS_isotropic_base`, `NS_isotropic_NOROT`,
      `NS_isotropic_UNIFORM_ROT`, `NS_isotropic_DIFF_ROT`; functors `launch_uniform_rot_solver`,
      `launch_diff_rot_solver`; drivers and solvers return `void` and throw (no `int` status codes)
@@ -104,15 +106,17 @@ part of this release.)
    `#if defined(FUKA_VERSION_MAJOR) && FUKA_VERSION_MAJOR >= 3`; undefined means an older release. The `metadata`
    of new solutions records `fuka_version v3.0.0`.
 10. **Converged file names.** Isolated solutions end in `.s<nshells>.r<res>` and binaries in `.q<q>.r<res>`,
-    e.g.
+    solutions of the eccentricity reduction in `.q<q>.o<ecc_omega>.a<adot>.r<res>`, e.g.
     * `NS_TOTAL_BC.togashi.madm.1.4.chi.0.0.09` -> `NS_UNIFORM_ROT.togashi.madm.1.4.chi.0.s0.r09` (the uniformly
       rotating NS stage is named `UNIFORM_ROT`)
     * `BH_TOTAL_BC.0.5.0.0.09` -> `BH_TOTAL_BC.0.5.0.s0.r09`
-    * `BBH_ECC_RED.10.0.0.1.q1.0.0.09` -> `BBH_ECC_RED.10.0.0.1.q1.r09`
+    * `BBH_ECC_RED.10.0.0.1.q1.0.0.09` ->
+      `BBH_ECC_RED.10.0.0.1.q1.o<ecc_omega>.a<adot>.r09`
 
     Solutions of v2.x (including cached companion solutions in `COs/`) are not found by name and are solved again
-    once; a binary solution whose companions have other shell counts is not reused. BNS names use the config's ADM
-    masses for `Mtot` and `q`. The BH linear boost writes `BH_LINBOOST_<velx>_<vely>...`.
+    once; a binary solution whose companions have other shell counts is not reused. The stage `ecc_red`
+    is always solved, with the `adot` and `ecc_omega` of the run's config, also when an earlier stage is reused. BNS
+    names use the config's ADM masses for `Mtot` and `q`. The BH linear boost writes `BH_LINBOOST_<velx>_<vely>...`.
 11. **Stage keys and controls:**
     * NS: the stage `total_bc` is now `uniform_rotation` (the old key is still read).
     * BH: new stage `linboost`.
@@ -135,7 +139,8 @@ part of this release.)
 
 ### New Features
 * **Adaptive refinement** (`refine on` in `sequence_controls`; BH, NS, NS_DIFFROT, BBH, BNS, BNS_headon, BHNS). The
-  converged solution of the last stage is refined from its own spectral tails and sampled Hamiltonian and momentum
+  converged solution is refined (in a binary with a star, the last stage that solves hydrostatic equilibrium, before
+  eccentricity reduction) from its own spectral tails and sampled Hamiltonian and momentum
   constraints, domain by domain (higher orders, split shells, added outer shells). Each pass is solved again and kept
   only if the constraints improve; it stops when nothing improves, or at a pass that does not fit in memory (the last
   accepted solution is written; `refine_memory_retry 1` retries such a pass with fewer steps instead). Binary runs refine their isolated companions first,
@@ -186,7 +191,7 @@ part of this release.)
   `FUKA_Solvers/utilities/refinement/*`, `FUKA_Solvers/utilities/solver/{fuka_main,collective_error,
   isolated_solution,solution_snapshot}.hpp` and `FUKA_Solvers/utilities/sequences/sequence_config.hpp`. New EOS function
   `EOS<...>::rho_max()` (largest density of the EOS, `FUKA_EOS_Wrapper.hh`).
-* Unit tests of the solver utilities and the refinement layouts in `codes/tests/fuka_solvers`.
+* Unit tests of the solver utilities, the refinement layouts and the PN orbit in `codes/tests/fuka_solvers`.
 * **Faster point evaluation** (`Base_spectral::summation`, used by `Scalar::val_point`, the exporters, the Python
   readers and solution import): no index bookkeeping or coefficient copies, and the 1d basis values at a point are
   cached per thread. Same operations in the same order, so the results are bit-identical; the exporters run 6-8
@@ -239,10 +244,14 @@ part of this release.)
     * Stars below 0.99 `M_TOV`, and stars requested with a resolution step to 11 or more, are unchanged.
     * NS_isotropic uses the same setup at 0.99 `M_TOV`.
 * **Binaries.**
-    * One resolution-stepping rule for BBH, BNS and BHNS: the resolution is stepped up after each enabled stepping
-      stage (BNS `total` / `headon`, BHNS `total_bc`, BBH its last stage), or after the last enabled stage if none
-      is enabled. BHNS with only `ecc_red`: ECC_RED now carries the step. BNS without `total` / `headon`: the last
-      enabled stage now steps (before, the step was skipped silently). Unchanged for the standard stage sets.
+    * One resolution-stepping rule for BBH, BNS and BHNS: the resolution is stepped up, and refined with `refine on`,
+      after the stages that solve hydrostatic equilibrium (BNS `total` / `headon`, BHNS `total_bc`; BBH its last
+      stage). The later stages (BNS `total_bc`, `ecc_red`; BHNS `ecc_red`) only rescale the matter and are solved on
+      that final grid. Without such a stage a BNS or BHNS run stops with an error if the resolution has steps left,
+      and skips the refinement with a warning (before, the last enabled stage stepped, or the step was skipped
+      silently). Other stages, e.g. `ecc_red`, are never refined, even when they are the only stage run, and neither
+      is a boosted NS (`binary_boost`). Unchanged for the standard stage sets, except that the refinement now runs
+      before `ecc_red`.
     * BNS and BHNS use the BBH rule for the uniform regrid (`REXT = 2 DIST`, minimal shell width).
     * `refine on` together with a star with `n_inner_shells > 0` (BNS, BHNS) is rejected at start-up with one error
       message (before, it solved every stage and then aborted).
@@ -261,6 +270,13 @@ part of this release.)
     * BNS with unequal stars: each star's stored radii (`rin`, `rmid`) are its own. v2.4 binary files recorded the
       second star's radii under the first star and kept the second star's setup radii, and `initbin.info` stored `q`
       as m2 / m1 (the solution and the file names were not affected).
+* **PN orbit of the eccentricity reduction.** The estimates of `ecc_omega` and `adot`, used when one of them is not set
+  or `use_pn` is on, are 3.5PN with spin-orbit, spin-squared and cubic-in-spin terms (before: the frequency to 3PN and
+  the radial velocity to relative 1PN, without spins). They are evaluated at the separation that reproduces the ADM
+  angular momentum of the preceding stage instead of the coordinate distance, once per run. ECC_RED solutions with
+  estimated orbits therefore have another `ecc_omega` and `adot` than in v2.x; a given pair is used as before.
+  `global_omega` of a new setup starts from the same formula at `distance`. The estimate is a start value and does not
+  replace iterative eccentricity reduction. See `include/FUKA_Solvers/utilities/pn_orbit_theory.md`.
 * **Centre of mass in eccentricity reduction.** The radial expansion `adot * r` is now measured from the centre of
   mass `(-com, comy)` instead of its mirror image `(-com, -comy)`. ECC_RED solutions have the same spacetime (fields
   agree within the solver tolerance; `com` changes at order `adot^2`), but the stored `comy` moves by about
@@ -286,6 +302,13 @@ part of this release.)
   matches the solver (`E = W^2 p h - p delta` in the rescaled variables).
 
 ### Bug Fixes
+* `-f`, `x f`, `n f` and `f / x` of a field `f` whose derivatives were already computed kept the derivatives of `f`, so
+  a later derivative of the scaled field was wrong.
+* Copying a `Space_bin_bh` with different numbers of shells around the two holes left domains uninitialised or
+  crashed.
+* Boosted NS stage: the source of the lapse equation had one pressure term too many (`4 p` instead of `3 p` in the
+  stress trace), which lowered the central lapse of a 1.4 solar mass star by 2.7 % and raised its Komar mass by 4 %.
+  Boosted stars are only used for the initial guess of binaries.
 * Boosted NS stage (BNS companion stars): the unknown `Hscale` was not initialized, so every rank started
   Newton from its own value, and runs over several nodes could hang. It now starts at 0. The parallel Newton solver
   also compares the residual of every equation across ranks at each iteration and stops with a report of the
@@ -334,8 +357,9 @@ part of this release.)
   `codes/tests/fuka_solvers`; the FUKA README sections on errors, Newton solvers / memory / number of nodes and
   refinement; `installation.md` sections on MUMPS, FFTW plans, the exporter-only library and `CMakeLocal.cmake`.
 * Implementation references: `include/Linear_solvers/newton_solvers_theory.md` (Newton, MUMPS, Newton-Krylov),
-  `include/FUKA_Solvers/utilities/grid_layout_theory.md` (domains, orders, regrids, stars above `M_TOV`) and
-  `include/FUKA_Solvers/utilities/refinement_theory.md` (adaptive refinement).
+  `include/FUKA_Solvers/utilities/grid_layout_theory.md` (domains, orders, regrids, stars above `M_TOV`),
+  `include/FUKA_Solvers/utilities/refinement_theory.md` (adaptive refinement) and
+  `include/FUKA_Solvers/utilities/pn_orbit_theory.md` (PN orbit of the eccentricity reduction).
 
 ### Known limitations
 * A rotating star very close to the maximum mass for its spin may converge at one resolution and not the next: the

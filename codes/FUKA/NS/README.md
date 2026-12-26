@@ -6,8 +6,8 @@
 The isolated NS code was created to test many aspects of the initial data creation such as
 formalism implementation, initial guess generation, and import into an evolution framework.
 It has now become a critical piece in generating binary ID that include a NS companion.
-The codes included here are simply the means for a user to generate an isolated NS and analyze it.  
-This is an excellent way for a new user to get acquainted with how the FUKA solvers work 
+The codes included here are simply the means for a user to generate an isolated NS and analyze it.
+This is an excellent way for a new user to get acquainted with how the FUKA solvers work
 with ID that requires an EOS.
 
 # 2. Organization
@@ -28,7 +28,7 @@ with ID that requires an EOS.
 
 1. Generate the initial config file by running `solve` for the first time
 2. Rerun (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_ns.info`
-3. This will result in the generation of a pair of files containing the solution: 
+3. This will result in the generation of a pair of files containing the solution:
 `NS_UNIFORM_ROT.togashi.madm.1.4.chi.0.s0.r09.<info/dat>`
 
 We can deconstruct the name to make it understandable:
@@ -40,7 +40,7 @@ We can deconstruct the name to make it understandable:
 - `madm.1.4.chi.0.`: In this case, we have a NS with an ADM mass of 1.4M and a dimensionless spin of zero
 - `s0`: the number of shells outside the star (`nshells`); solutions with another shell count are never reused
 - `r09`: the base resolution, `9` collocation points in the radial and theta direction with `8` points in the phi direction (with refinement on, domains may have more; the reader prints the orders of each domain)
-- `info`: The info file contains all the steering parameters, values used in creating the domain decomposition, 
+- `info`: The info file contains all the steering parameters, values used in creating the domain decomposition,
 EOS parameters, stored fields, stages, settings, and controls
 - `dat`: The dat file is a binary file that contains the numerical space and the variable fields
 
@@ -53,7 +53,6 @@ to verify the ID.  This can be done by running:
 Which results in the following:
 
 ```
-                ORDERS = d0-3 (9,9,8)
             Coord R_IN = +3.16650
                Coord R = [+6.33300, +6.33300]
            Coord R_OUT = +10.24701
@@ -80,7 +79,7 @@ Central Euler Constant = -2.22178e-01
                     Pz = +0.00000
 ```
 
-The first block contains information related to the numerical space specifically the 
+The first block contains information related to the numerical space specifically the
 
 - resolution `[r,theta,phi]`
 - the fixed coordinate radii related to the nucleus
@@ -90,7 +89,7 @@ The first block contains information related to the numerical space specifically
   radius `R_OUT` = golden ratio times the largest stellar radius). A star set up below its mass (a mass above 0.99
   M_TOV, see "Initial Setup") keeps the setup's radii at the initial resolution; its first resolution step fits them.
 
-The second block includes the 
+The second block includes the
 
 - proper radius of the NS as measured on the stellar surface
 - total baryonic mass
@@ -102,7 +101,7 @@ The second block includes the
 - Central log specific enthalpy `h`
 - Central pressure
 - Central dlog(h)/dx
-- Euler constant at the steller center
+- Euler constant at the stellar center
 - Integral of log specific enthalpy over the whole NS
 
 Finally, the third block includes
@@ -111,7 +110,7 @@ Finally, the third block includes
 - ADM linear momenta `P<x,y,z>`
 
 <b>
-Note: 
+Note:
 
 1. In all blocks, brackets denote the values stored in the config file that the solution was fixed by
 2. The `Diff` noted by the Komar mass is the symmetric difference between the ADM and Komar mass.
@@ -125,13 +124,13 @@ but we'll discuss only the details relevant to the NS case.  For details on all 
 see more in [Configurator README](../../../include/Configurator/).
 
 <b>
-Notes: 
+Notes:
 
 1. It is always best practice to generate new ID using the `initial_ns.info`.  Using old initial
 data unless for very small changes in `chi` is inefficient.
 2. In FUKAv2.2 a minimal Config file was introduced such that only the basic fixing parameters most
-relevant to users are shown.  This minimal Config file can be bypassed by running: 
-    
+relevant to users are shown.  This minimal Config file can be bypassed by running:
+
     solve full
 
 to obtain the full Config file. Although useful for development, there is little advantage to using
@@ -239,7 +238,7 @@ sequence_settings
 
 - `solver_max_iterations`: set the number of iterations not to exceed
 - `solver_precision`: Determines what is the maximum precision allowed by the solver that determines whether or not the solution has converged
-- `initial_resolution`: (optional) by default all solutions are ran at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
+- `initial_resolution`: (optional) by default all solutions are run at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
 
 
 # 6. Your Second run!
@@ -248,7 +247,7 @@ Now that you've generated the simplest case and we have a better understanding o
 
 1. Open the initial config file in your favorite editor
 2. Set
-    - `madm 2.3` 
+    - `madm 2.3`
     - `chi 0.6`
     - `res 11`
 3. Run (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_ns.info`
@@ -259,7 +258,7 @@ Many things will run differently this time!  Most notably are the following:
 Currently the default initial resolution is `res 9`.
 2. For rotating solutions, two automated procedures are in place to ensure convergence
     1. Iterative mass increase: in the event the desired mass is above 0.99 Mtov (the maximum TOV mass)
-        
+
         - the star is set up and spun up at 0.99 Mtov at the initial resolution
         - once the desired spin is obtained there, the mass is increased to the desired value and only the last
           stage (`UNIFORM_ROT`) is rerun
@@ -274,8 +273,8 @@ procedure is done to maximize the chance for convergence by increasing the spin 
         4. `chi = 0.6`
 
 3. Once the desired `chi` and `madm` is achieved, the solution is interpolated onto a new numerical grid with the desired final resolution
-4. With the high resolution initial guess, the `UNIFORM_ROT` stage is reran to obtain the desired ID
-5. This results in the converged dataset of `NS_UNIFORM_ROT.togashi.madm.2.3.chi.0.6.s0.r11.info/dat`, 
+4. With the high resolution initial guess, the `UNIFORM_ROT` stage is rerun to obtain the desired ID
+5. This results in the converged dataset of `NS_UNIFORM_ROT.togashi.madm.2.3.chi.0.6.s0.r11.info/dat`,
 however, the other implicit solutions have been saved as well.
 
 
@@ -284,7 +283,6 @@ We can of course verify that the ID matches our expectation using
 `./bin/Release/reader NS_UNIFORM_ROT.togashi.madm.2.3.chi.0.6.s0.r11.info`
 
 ```
-                ORDERS = d0-3 (11,11,10)
             Coord R_IN = +2.18389
                Coord R = [+4.35711, +6.15517]
            Coord R_OUT = +9.97936
@@ -316,7 +314,7 @@ Central Euler Constant = -4.83910e-01
 ## Initial Setup
 
 In initial data generation, the initial setup is the most crucial.  When starting the NS solver from scratch, we need to determine
-an initial guess and what better way than a 1D TOV solution!  In this way, a root finder is attempted for the input ADM mass for the 
+an initial guess and what better way than a 1D TOV solution!  In this way, a root finder is attempted for the input ADM mass for the
 specific EOS (or the baryonic mass with `mb_fixed`).  For a mass up to 0.99 times the maximum non-rotating TOV mass, Mtov,
 the TOV star of that mass is the initial guess.  Above it (also between 0.99 Mtov and Mtov, where the spectral solution
 is ill-conditioned) the star is set up at 0.99 Mtov, with its domain radii taken from the star at 0.99 times the
@@ -345,6 +343,6 @@ at the initial resolution.  Once this solution has been obtained, the mass is up
 
 ### Automated resolution increase
 
-Once the above procedures are completed for the last stage and the input `res` is higher than the `initial_resolution`, 
-the low resolution solution is interpolated onto the higher resolution numerical grid and is used as the initial guess before 
+Once the above procedures are completed for the last stage and the input `res` is higher than the `initial_resolution`,
+the low resolution solution is interpolated onto the higher resolution numerical grid and is used as the initial guess before
 running the last stage again.  No additional iterative procedures are required at this point.

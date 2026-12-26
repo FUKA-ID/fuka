@@ -36,11 +36,14 @@ inline std::vector<FUKA_Config::STAGES> const solver_stages{
     FUKA_Config::STAGES::HEADON,
     FUKA_Config::STAGES::ECC_RED};
 
-/// The stages with free matter, TOTAL and HEADON, carry the resolution
-/// steps and, without a step, fit the decomposition to the solution at the
-/// same resolution (a reused solution is not refit).
+/// Only the stages with free matter in hydrostatic equilibrium, TOTAL and
+/// HEADON, carry the resolution steps and the refinement and, without a
+/// step, fit the decomposition to the solution at the same resolution (a
+/// reused solution is not refit); TOTAL_BC and ECC_RED only rescale the
+/// matter.
 inline Binary_resolution_stepping const stepping{{FUKA_Config::STAGES::TOTAL,
                                                   FUKA_Config::STAGES::HEADON},
+                                                 true,
                                                  true};
 
 /**
@@ -73,16 +76,18 @@ struct solve_with_eos {
         std::string const& outputdir,
         int const rank) {
         BNS_XCTS<eos_t> solver(&bconfig, resolution, outputdir, rank);
-        solver.solve_stages(solver_stages,
-                            stepping,
-                            [&](FUKA_Config::STAGES const stage) {
-                                return solve_stage(solver, stage);
-                            });
-        if (bconfig.control(FUKA_Config::CONTROLS::REFINE))
-            refinement::refine_solution(solver,
-                                        refinement::read_refinement_config(
-                                            bconfig),
-                                        outputdir);
+        solver.solve_stages(
+            solver_stages,
+            stepping,
+            [&](FUKA_Config::STAGES const stage) {
+                return solve_stage(solver, stage);
+            },
+            [&] {
+                refinement::refine_solution(solver,
+                                            refinement::read_refinement_config(
+                                                bconfig),
+                                            outputdir);
+            });
         return EXIT_SUCCESS;
     }
 };
@@ -93,9 +98,11 @@ struct solve_with_eos {
  * through its enabled stages in the order PRE, TOTAL, TOTAL_BC, HEADON,
  * ECC_RED (FUKA_XCTS_Binary_base::solve_stages): TOTAL and HEADON step the
  * resolution up to the final one or, without a step, regrid once at the
- * same resolution after a solve; if neither is enabled, the last enabled
- * stage steps the resolution. With CONTROLS::REFINE the final solution is
- * refined (refinement::refine_solution). Collective.
+ * same resolution after a solve and, with CONTROLS::REFINE, are refined
+ * (refinement::refine_solution); TOTAL_BC and ECC_RED, which only rescale the
+ * matter, are then solved on that grid. If neither TOTAL nor HEADON is
+ * enabled, the resolution is not stepped and the solution not refined.
+ * Collective.
  *
  * @param bconfig binary config; updated to the last solution (stages the
  * solver does not have are disabled with a warning)
@@ -104,7 +111,8 @@ struct solve_with_eos {
  * @return EXIT_SUCCESS
  * @throws Collective_error if no stage of the solver is enabled, refinement
  * is requested for a star with inner shells (require_refinable_companions),
- * the EOS type is unknown or the solution file of bconfig is missing
+ * the resolution has steps left without TOTAL or HEADON, the EOS type is
+ * unknown or the solution file of bconfig is missing
  */
 inline int BNS_XCTS_solution_driver(
     FUKA_Config::kadath_config_boost<FUKA_Config::BIN_INFO>& bconfig,

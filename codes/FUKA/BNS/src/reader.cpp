@@ -23,6 +23,7 @@
 #include <numeric>
 #include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
+#include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
 
 using namespace Kadath;
 using namespace Kadath::Margherita;
@@ -519,8 +520,6 @@ struct bns_reader {
         // mass ratio, ratio of the ADM masses at infinity
         std::cout
             << header + " Binary " + header + '\n'
-            << FORMAT1 << std::fixed
-            << "ORDERS = " << bco_utils::space_resolution(space) << "\n"
             << FORMAT1 << "Q = " << M2 / M1
             << std::endl
             // distance between the stellar centers, defined at the setup stage
@@ -561,7 +560,12 @@ struct bns_reader {
             << std::endl
             << FORMAT1 << "COMy = " << bconfig(COMY) << ", A-COMy = " << COMy
             << std::endl
-            << FORMAT1 << "A-COMz = " << COMz << std::endl;
+            << FORMAT1 << "A-COMz = " << COMz << "\n\n";
+
+        FUKA_Solvers::refinement::print_layout_table(
+            "Resolution Layout",
+            space,
+            space);
     }
 };
 
@@ -582,7 +586,7 @@ static int code_main(int argc, char** argv) {
     Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
 
     // setup the eos
-    Kadath::FUKA_Solvers::init_eos(bconfig, NODES::BCO1);
+    Kadath::FUKA_Solvers::initialize_EOS(bconfig, NODES::BCO1);
     const std::string eos_type = bconfig.eos<std::string>(EOSTYPE, BCO1);
     EOS_Function_Dispatcher::dispatch<bns_reader>(bconfig, eos_type, bconfig);
 
