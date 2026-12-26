@@ -216,7 +216,7 @@ class BCO_BH_INFO : public BCO_INFO {
     /**
    * BCO_INFO assignment operator
    */
-    BCO_BH_INFO& operator=(BCO_BH_INFO& b) {
+    BCO_BH_INFO& operator=(const BCO_BH_INFO& b) {
         this->bco_params = b.bco_params;
         this->bco_stages = b.bco_stages;
         return *this;
@@ -808,7 +808,7 @@ class BCO_KSBH_INFO : public BCO_INFO {
 
     BCO_KSBH_INFO(BCO_KSBH_INFO&& b) noexcept : BCO_INFO(std::move(b)) {}
 
-    BCO_KSBH_INFO& operator=(BCO_KSBH_INFO& b) {
+    BCO_KSBH_INFO& operator=(const BCO_KSBH_INFO& b) {
         this->bco_params = b.bco_params;
         this->bco_stages = b.bco_stages;
         return *this;
