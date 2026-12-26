@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -17,8 +18,10 @@
     along with Kadath.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <stdexcept>
 #include "headcpp.hpp"
 #include "adapted.hpp"
+#include "space_orders.hpp"
 #include "utilities.hpp"
 #include "point.hpp"
 #include "scalar.hpp"
@@ -52,23 +55,30 @@ Space_spheric_adapted::Space_spheric_adapted (int ttype, const Point& center, co
    pshell_inner->vars_to_terms() ;
 }
 
-Space_spheric_adapted::Space_spheric_adapted (int ttype, const Point& center, const Dim_array& res, const std::vector<double>& bounds) {
+Space_spheric_adapted::Space_spheric_adapted (int ttype, const Point& center, const Dim_array& res, const std::vector<double>& bounds) :
+    Space_spheric_adapted (ttype, center, std::vector<Dim_array>(bounds.size()+1, res), bounds) {}
+
+Space_spheric_adapted::Space_spheric_adapted (int ttype, const Point& center, const std::vector<Dim_array>& res, const std::vector<double>& bounds) {
 
     ndim = 3 ;
     
     nbr_domains = bounds.size()+1 ;
-    assert (nbr_domains>=4) ;
+    if (nbr_domains<4)
+        throw std::invalid_argument("Space_spheric_adapted: at least four domains (three bounds) needed") ;
+    space_orders::check_orders_per_domain("Space_spheric_adapted", res, nbr_domains) ;
+    // other interfaces may differ in their angular orders (add_eq_matching_interface)
+    space_orders::check_surface_pair_orders("Space_spheric_adapted", res, 1) ;
     type_base = ttype ;
     domains = new Domain* [nbr_domains] ;
     
     // Nucleus
-    domains[0] = new Domain_nucleus (0, ttype, bounds[0], center, res) ; 
-    domains[1] = new Domain_shell_outer_adapted (*this, 1, ttype, bounds[0], bounds[1], center, res) ;    
-    domains[2] = new Domain_shell_inner_adapted (*this, 2, ttype, bounds[1], bounds[2], center, res) ;
+    domains[0] = new Domain_nucleus (0, ttype, bounds[0], center, res[0]) ; 
+    domains[1] = new Domain_shell_outer_adapted (*this, 1, ttype, bounds[0], bounds[1], center, res[1]) ;    
+    domains[2] = new Domain_shell_inner_adapted (*this, 2, ttype, bounds[1], bounds[2], center, res[2]) ;
     for (int i=3 ; i<nbr_domains-1 ; i++)
-       domains[i] = new Domain_shell(i, ttype, bounds[i-1], bounds[i], center, res) ;
+       domains[i] = new Domain_shell(i, ttype, bounds[i-1], bounds[i], center, res[i]) ;
   
-   domains[nbr_domains-1] = new Domain_compact (nbr_domains-1, ttype, bounds[nbr_domains-2], center, res) ;
+   domains[nbr_domains-1] = new Domain_compact (nbr_domains-1, ttype, bounds[nbr_domains-2], center, res[nbr_domains-1]) ;
    
    const Domain_shell_outer_adapted* pshell_outer = dynamic_cast<const Domain_shell_outer_adapted*> (domains[1]) ;
    pshell_outer->vars_to_terms() ;

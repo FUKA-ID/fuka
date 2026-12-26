@@ -1,110 +1,55 @@
-cmake_minimum_required(VERSION 3.12)  # Ensure the policy exists
-cmake_policy(SET CMP0074 NEW)        # Use the new behavior
-set(USE_KADATH_CMAKE_MODULES OFF)
-if(USE_KADATH_CMAKE_MODULES)
-  set(CMAKE_MODULE_PATH $ENV{HOME_KADATH}/Cmake)
+# Included by the CMakeLists.txt of the FUKA solvers and tools after project().
+#
+# Loads the Kadath package written by the library build (lib/cmake/Kadath): the dependencies, their link order and
+# the compile definitions come from the library build, so nothing is searched for twice. Sets the variables the
+# existing CMakeLists.txt files use:
+#   LIB_KADATH       Kadath::kadath (the static library and every dependency, in link order)
+#   FFTW_LIBRARIES   Kadath::deps (the dependencies alone, for CMakeLists that replace LIB_KADATH themselves)
+#   GSL_LIBRARIES, LAPACK_LIBRARIES, SCALAPACK_LIBRARIES, BLACS_LIBRARIES, PGPLOT_LIBRARIES, GRHAYL_LIBRARIES: empty
+#   HEADERS          the headers of the project (listed in IDEs)
+# A new code only needs:  target_link_libraries(my_solver PRIVATE Kadath::kadath)
+cmake_policy(VERSION 3.16...3.31)
+
+if(NOT CMAKE_BUILD_TYPE)
+  message(STATUS "No build type selected, default to Release")
+  set(CMAKE_BUILD_TYPE "Release")
 endif()
+
+if("$ENV{HOME_KADATH}" STREQUAL "")
+  message(FATAL_ERROR "HOME_KADATH is not set; it must point at the root of the Kadath/FUKA repository")
+endif()
+
+# Local settings (Cmake/CMakeLocal.cmake, copied from Cmake/CMakeLocal.cmake.example). Dependency overrides are
+# taken from the library build, which recorded them; other local settings (e.g. include directories) apply here.
 if(EXISTS $ENV{HOME_KADATH}/Cmake/CMakeLocal.cmake)
-	include ($ENV{HOME_KADATH}/Cmake/CMakeLocal.cmake)
+  include($ENV{HOME_KADATH}/Cmake/CMakeLocal.cmake)
 endif()
 include($ENV{HOME_KADATH}/Cmake/CMake_FUKA_meta.cmake)
 
-if (NOT CMAKE_BUILD_TYPE)
-    message(STATUS "No build type selected, default to Release")
-    set(CMAKE_BUILD_TYPE "Release")
+find_package(Kadath CONFIG REQUIRED PATHS $ENV{HOME_KADATH}/lib/cmake NO_DEFAULT_PATH)
+
+if(Kadath_EXPORTER_ONLY)
+  message(STATUS "Exporter-only version")
+else()
+  message(STATUS "Parallel version")
 endif()
 
-option(PAR_VERSION "Parallel version" ON)
-option(MKL_VERSION "Parallel version" OFF)
-
-if (PAR_VERSION)
-	message ("Parallel version")
-else(PAR_VERSION)
-	message ("Sequential version")
-endif(PAR_VERSION)
-
-if (MKL_VERSION)
-	message ("Version with MKL ")
-else(MKL_VERSION)
-	message ("Version with scalapack")
-endif(MKL_VERSION)
+set(LIB_KADATH Kadath::kadath)
+set(FFTW_LIBRARIES Kadath::deps)
+foreach(_var GSL_LIBRARIES LAPACK_LIBRARIES SCALAPACK_LIBRARIES BLACS_LIBRARIES PGPLOT_LIBRARIES GRHAYL_LIBRARIES)
+  set(${_var} "")
+endforeach()
 
 file(GLOB_RECURSE HEADERS ${CMAKE_SOURCE_DIR}/include/*.hpp)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/${CMAKE_BUILD_TYPE})
 
-include_directories($ENV{HOME_KADATH}/include)
-include_directories($ENV{HOME_KADATH}/src/Array)
-include_directories($ENV{HOME_KADATH}/include/Kadath_point_h)
-
-#Get the correct Kadath library (default == Release)
-if (CMAKE_BUILD_TYPE MATCHES Debug)
-	set(LIB_KADATH $ENV{HOME_KADATH}/lib/libkadath-debug.a)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if("$ENV{KAD_ARCH}" STREQUAL "")
+  set(CMAKE_CXX_FLAGS_RELEASE "-g -O3")
 else()
-	set(LIB_KADATH $ENV{HOME_KADATH}/lib/libkadath.a)
-endif()
-
-#If parallel need to use the PMI wrapper
-if(PAR_VERSION)
-	find_package (MPI REQUIRED)
-	set(CMAKE_CXX_COMPILER ${MPI_CXX_COMPILER})
-	message ("MPI CXX " ${MPI_CXX_COMPILER})
-endif(PAR_VERSION)
-
-if (NOT DEFINED GSL_LIBRARIES)
-     find_package(GSL REQUIRED) #No FindGSL for cmake 2.8
-endif()
-
-if (NOT DEFINED FFTW_LIBRARIES)
-     include(FindFFTW) #idem for FindFFTW
-endif()
-
-if (NOT PAR_VERSION)
-if (NOT DEFINED LAPACK_LIBRARIES)
-    include(FindLAPACK) #FindLAPACK does exist
-endif()
-endif()
-
-#include(FindSUNDIALS)
-
-#Need scalapack if PAR VERSION
-if (PAR_VERSION)
-	if (MKL_VERSION)
-		include(FindMKL)
-	else(MKL_VERSION)
-	if (NOT DEFINED SCALAPACK_LIBRARIES)
-		message ("Need to give scalapack location in CMakeLocal.cmake")
-	endif()
-	endif(MKL_VERSION)
-endif(PAR_VERSION)
-
-if(NOT PAR_VERSION)
-#    if (NOT DEFINED PGPLOT_LIBRARIES)
-#	    find_package(PGPLOT REQUIRED) #pgplot probably only used in sequential mode
-#    endif()
-
-    if (NOT DEFINED SUNDIALS_LIBRARIES)
-	    include(FindSUNDIALS) #SUNDIAL probably only used in sequential mode
-    endif()
-endif(NOT PAR_VERSION)
-
-option(GRHAYL_EOS "Use GRHaYL EOS library" OFF)
-if (GRHAYL_EOS)
-	set(CMAKE_MODULE_PATH $ENV{HOME_KADATH}/Cmake)
-	include(FindGRHAYL)
-	find_package(GRHAYL)
-	add_definitions(-DWITH_GRHAYL_EOS)
-	message("GRHAYL_INCLUDES: " ${GRHAYL_INCLUDES})
-	include_directories (${GRHAYL_INCLUDES})
-	unset(CMAKE_MODULE_PATH)
-endif()
-
-#need to use C++17
-add_definitions(-std=c++17)
-if ("$ENV{KAD_ARCH}" STREQUAL "")
-  set(CMAKE_CXX_FLAGS_RELEASE "-g -O3 -std=c++17")
-else()
-  set(CMAKE_CXX_FLAGS_RELEASE "-g -O3 -std=c++17 -march=$ENV{KAD_ARCH}")
+  set(CMAKE_CXX_FLAGS_RELEASE "-g -O3 -march=$ENV{KAD_ARCH}")
 endif()
 set(CMAKE_CXX_FLAGS_DEBUG "-g -O0 -DNDEBUG")
-message("CMAKE_CXX_FLAGS_DEBUG is ${CMAKE_CXX_FLAGS_DEBUG}")
-message("CMAKE_CXX_FLAGS_RELEASE is ${CMAKE_CXX_FLAGS_RELEASE}")
+message(STATUS "CMAKE_CXX_FLAGS_RELEASE is ${CMAKE_CXX_FLAGS_RELEASE}")

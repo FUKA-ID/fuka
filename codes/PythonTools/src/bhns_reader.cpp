@@ -24,12 +24,15 @@
 #include "Configurator/pyconfigurator.hpp"
 #include "EOS/EOS.hh"
 #include "EOS/FUKA_EOS_Utilities.hh"
-#include "Solvers/bhns_xcts/bhns_exporter.hpp"
+#include "FUKA_Solvers/BHNS_XCTS/utilities/BHNS_XCTS_exporter.hpp"
 #include "bco_utilities.hpp"
 #include "include/fuka_py.hpp"
 #include "kadath_bhns.hpp"
 #include "python_reader.hpp"
 
+using namespace Kadath;
+using namespace Kadath::FUKA_Config;
+using namespace Kadath::FUKA_pyTools;
 using namespace Kadath::Margherita;
 
 // the space type
@@ -157,6 +160,8 @@ class bhns_reader_t : public Kadath::python_reader_t<space_t, bhns_vars_t> {
 
             // Fill vars dictionary
             FUKA_Syst_tools::syst_vars(this_reader->vars, syst);
+            // spectral orders per domain (refined layouts differ per domain)
+            FUKA_Syst_tools::syst_add_resolution_list(space, this_reader->vars);
             FUKA_Syst_tools::syst_vars_hydro(this_reader->vars, syst);
             FUKA_Syst_tools::syst_vars_BH(this_reader->vars,
                                           syst,

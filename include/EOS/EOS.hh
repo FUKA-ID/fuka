@@ -36,8 +36,6 @@
 #include <term_eq.hpp>
 #include <val_domain.hpp>
 
-using namespace Kadath;
-
 /**
  * The various hydrodynamic quantities that can be obtained from this
  * interface for a given EOS
@@ -66,18 +64,19 @@ class EOS {
    * @param [input] so: previous numerical variatioon of the variable field (h)
    * @param [input] scalar: current value of the variable field (h)
    */
-    static inline Val_domain term_by_term_variation(int dom,
-                                                    const Val_domain so,
-                                                    const Val_domain scalar) {
+    static inline Kadath::Val_domain term_by_term_variation(
+        int dom,
+        const Kadath::Val_domain so,
+        const Kadath::Val_domain scalar) {
         if (so.check_if_zero()) {
             return so;
         }
 
         // need to work in configuration space
         so.coef_i();
-        Val_domain res(so.get_domain());
+        Kadath::Val_domain res(so.get_domain());
         res.allocate_conf();
-        Index pos(so.get_conf().get_dimensions());
+        Kadath::Index pos(so.get_conf().get_dimensions());
 
         do {
             double eps_cold = 0.0;
@@ -118,16 +117,17 @@ class EOS {
    * @param [input] dom: domain to update
    * @param [input] so: current value of the variable field (h)
    */
-    static inline Val_domain term_by_term(int dom, const Val_domain so) {
+    static inline Kadath::Val_domain term_by_term(int dom,
+                                                  const Kadath::Val_domain so) {
         if (so.check_if_zero()) {
             return so;
         }
 
         // need to work in configuration space
         so.coef_i();
-        Val_domain res(so.get_domain());
+        Kadath::Val_domain res(so.get_domain());
         res.allocate_conf();
-        Index pos(so.get_conf().get_dimensions());
+        Kadath::Index pos(so.get_conf().get_dimensions());
 
         do {
             double eps_cold = 0.0;
@@ -200,8 +200,9 @@ class EOS {
    * @param [input] p: Kadath parameter.  Not used, but required for user
    * defined OPEs
    */
-    static Term_eq action(const Term_eq& term, Param* p) {
-        Term_eq target(term);
+    static Kadath::Term_eq action(const Kadath::Term_eq& term,
+                                  Kadath::Param* p) {
+        Kadath::Term_eq target(term);
 
         int dom = term.get_dom();
         if (target.get_type_data() != TERM_T) {
@@ -210,10 +211,10 @@ class EOS {
             std::_Exit(EXIT_FAILURE);
         }
 
-        Scalar scalar(target.get_val_t());
-        Scalar result(scalar, false);
+        Kadath::Scalar scalar(target.get_val_t());
+        Kadath::Scalar result(scalar, false);
 
-        Val_domain value(scalar(dom));
+        Kadath::Val_domain value(scalar(dom));
         if (value.check_if_zero())
             result.set_domain(dom).set_zero();
         else
@@ -222,19 +223,19 @@ class EOS {
         // Check if a derivative has been defined (has the pointer been initialized)
         // if so, calculate the variance for new value_domain
         if (target.get_p_der_t() != 0x0) {
-            Scalar scalar_var(target.get_der_t(), true);
-            Scalar result_var(scalar_var, false);
+            Kadath::Scalar scalar_var(target.get_der_t(), true);
+            Kadath::Scalar result_var(scalar_var, false);
 
-            Val_domain value_var(scalar_var(dom));
+            Kadath::Val_domain value_var(scalar_var(dom));
             if (value.check_if_zero())
                 result_var.set_domain(dom).set_zero();
             else
                 result_var.set_domain(dom) =
                     EOS::term_by_term_variation(dom, value_var, value);
 
-            return Term_eq(dom, result, result_var);
+            return Kadath::Term_eq(dom, result, result_var);
         } else {
-            return Term_eq(dom, result);
+            return Kadath::Term_eq(dom, result);
         }
     }
 };

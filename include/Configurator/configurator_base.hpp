@@ -24,7 +24,6 @@ using Tree = pt::ptree;
  * @{*/
 namespace Kadath {
 namespace FUKA_Config {
-// using namespace Kadath::FUKA_Config_Utils;
 
 class configurator_base {
    protected:

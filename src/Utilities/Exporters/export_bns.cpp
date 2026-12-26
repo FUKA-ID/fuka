@@ -179,10 +179,11 @@ std::array<std::vector<double>, NUM_OUT> KadathExportBNS(int const npoints,
         // get number of dimensions and construct index
         int ndim = 3;
 
-        // construct Kadath point, shifted wrt the COM
+        // Kadath point; the evolution origin is the center of mass,
+        // (-COM, COMY) in Kadath coordinates
         Point abs_coords(ndim);
         abs_coords.set(1) = xx[i] - axis;
-        abs_coords.set(2) = yy[i];
+        abs_coords.set(2) = yy[i] + bconfig(COMY);
         abs_coords.set(3) = zz[i];
 
         for (int k = 0; k < NUM_QUANTS; ++k) {

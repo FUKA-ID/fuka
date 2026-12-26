@@ -250,6 +250,28 @@ struct FUKA_EOS_Wrapper {
         return rho;
     }
 
+    /**
+     * @brief Largest rest-mass density the EOS is defined to (the last table
+     * entry; the upper bound of a piecewise polytrope's parfile). A table is
+     * not extrapolated consistently beyond it: rho__press_cold saturates there.
+     * @return the largest rest-mass density
+     */
+    static inline double rho_max() {
+        double rho{};
+        if constexpr (eos == margherita_pwp) {
+            rho = Kadath::Margherita::Cold_PWPoly::rhomax;
+        } else if constexpr (eos == margherita_1d) {
+            rho = Kadath::Margherita::Cold_Table::rhomax;
+        }
+#ifdef WITH_GRHAYL_EOS
+        else if constexpr (eos == ghl_eos_simple || eos == ghl_eos_hybrid ||
+                           eos == ghl_eos_tabulated) {
+            rho = ghl_eos_params->rho_max;
+        }
+#endif
+        return rho;
+    }
+
 #ifdef WITH_GRHAYL_EOS
     ~FUKA_EOS_Wrapper() {
         free(ghl_eos_params->table_logrho);

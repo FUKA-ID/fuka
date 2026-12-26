@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2020 Samuel Tootle
 
@@ -75,6 +76,23 @@ class Space_bhns : public Space {
    */
   Space_bhns (int ttype, double dist, const std::vector<double>& NS_bounds, const std::vector<double>& BH_bounds,
                               const std::vector<double>& outer_bounds, int nr, const int n_inner_shellsNS = 0);
+
+  /**
+   * Constructor with one Dim_array per domain (same domains and bounds as above). The five bispheric domains need
+   * the same orders with N_chi = N_eta; the two shells of the stellar surface (adapted) and of the horizon
+   * (homothetic) need the same angular orders. Other neighbours with different angular orders are matched by
+   * import (System_of_eqs::add_eq_matching_interface).
+   * @param ttype [input] : the type of basis.
+   * @param dist [input] : distance \f$ d \f$ between the centers of the two spheres.
+   * @param NS_bounds [input] : the boundaries of the various NS domains from Nucleus to ROUT
+   * @param BH_bounds [input] : the boundaries of the various BH domains from Nucleus to ROUT
+   * @param outer_bounds [input] : the boundaries of the various outer shell domains from OUTER+5 to ndom-1
+   * @param res [input] : number of points of every domain, in the order of the domains
+   * @param n_inner_shellsNS [input] : number of shells inside the NS
+   * @throws std::invalid_argument for orders violating these rules
+   */
+  Space_bhns (int ttype, double dist, const std::vector<double>& NS_bounds, const std::vector<double>& BH_bounds,
+              const std::vector<double>& outer_bounds, const std::vector<Dim_array>& res, const int n_inner_shellsNS = 0);
 
 	Space_bhns (FILE*, bool oldspace = false) ; ///< Constructor from a file
 	Space_bhns (const Space_bhns&);

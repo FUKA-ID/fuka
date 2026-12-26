@@ -39,6 +39,8 @@ kadath_config_boost<ParamC>::kadath_config_boost() : configurator_base() {
 template <typename ParamC>
 kadath_config_boost<ParamC>::kadath_config_boost(std::string ifile)
     : configurator_base(ifile), container{} {
+    // unset unless the file gives them, so set_seq_defaults applies
+    seq_settings.fill(std::nan("1"));
 
     this->set_filename(ifile);
     this->open_config();
@@ -51,10 +53,10 @@ int kadath_config_boost<ParamC>::open_config() {
     int status = -1;
     auto key = MBCO.find(container.get_type());
     if (container.get_type() == "binary" || key != MBCO.end()) {
-        branch_in = read_branch(tree, container.get_type());
+        branch_in = FUKA_Config_Utils::read_branch(tree, container.get_type());
     } else {
         for (auto& e : MBCO) {
-            branch_in = read_branch(tree, e.first);
+            branch_in = FUKA_Config_Utils::read_branch(tree, e.first);
             if (!branch_in.empty()) {
                 status = e.second;
                 break;
@@ -68,21 +70,32 @@ int kadath_config_boost<ParamC>::open_config() {
     container.read_params(branch_in);
 
     if (tree.find("fields") != tree.not_found())
-        read_keys(MBCO_FIELDS, fields, read_branch(tree, "fields"));
-    if (tree.find("stages") != tree.not_found())
-        read_keys(MSTAGE, stages, read_branch(tree, "stages"));
+        FUKA_Config_Utils::read_keys(MBCO_FIELDS,
+                                     fields,
+                                     FUKA_Config_Utils::read_branch(tree,
+                                                                    "fields"));
+    if (tree.find("stages") != tree.not_found()) {
+        FUKA_Config_Utils::read_keys(MSTAGE,
+                                     stages,
+                                     FUKA_Config_Utils::read_branch(tree,
+                                                                    "stages"));
+        container.update_legacy_stages(stages);
+    }
     if (tree.find("sequence_controls") != tree.not_found())
-        read_keys(MCONTROLS_READ,
-                  controls,
-                  read_branch(tree, "sequence_controls"));
+        FUKA_Config_Utils::read_keys(
+            MCONTROLS_READ,
+            controls,
+            FUKA_Config_Utils::read_branch(tree, "sequence_controls"));
     if (tree.find("sequence_settings") != tree.not_found())
-        read_keys(MSEQ_SETTINGS,
-                  seq_settings,
-                  read_branch(tree, "sequence_settings"));
+        FUKA_Config_Utils::read_keys(
+            MSEQ_SETTINGS,
+            seq_settings,
+            FUKA_Config_Utils::read_branch(tree, "sequence_settings"));
     if (tree.find("metadata") != tree.not_found()) {
-        read_keys_as_string(MMETA_PARAMS,
-                            metadata,
-                            read_branch(tree, "metadata"));
+        FUKA_Config_Utils::read_keys_as_string(
+            MMETA_PARAMS,
+            metadata,
+            FUKA_Config_Utils::read_branch(tree, "metadata"));
         controls[CONTROLS::NEW_ID] =
             !Kadath::FUKA::is_older_than(metadata[META_PARAMS::FUKA_VERSION],
                                          "v2.2");
@@ -119,27 +132,37 @@ void kadath_config_boost<ParamC>::write_config(std::string ofile) {
             if (key.second.empty())
                 new_tree.put(news.c_str(), key.second.data());
             else
-                add_branch_data(new_tree, key.second, news);
+                FUKA_Config_Utils::add_branch_data(new_tree, key.second, news);
         }
     }
 
     // add branches for fields, stages, and controls
     s = "fields";
     new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(MBCO_FIELDS, fields)));
+        std::make_pair(s,
+                       FUKA_Config_Utils::build_branch<Tree>(MBCO_FIELDS,
+                                                             fields)));
     s = "stages";
-    auto stage_map = append_map(MSTAGE, container.get_stage_map(), stages);
-    new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(stage_map, stages, true)));
+    auto stage_map = FUKA_Config_Utils::append_map(MSTAGE,
+                                                   container.get_stage_map(),
+                                                   stages);
+    new_tree.push_back(std::make_pair(
+        s,
+        FUKA_Config_Utils::build_branch<Tree>(stage_map, stages, true)));
     s = "sequence_controls";
-    new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(MCONTROLS, controls, true)));
+    new_tree.push_back(std::make_pair(
+        s,
+        FUKA_Config_Utils::build_branch<Tree>(MCONTROLS, controls, true)));
     s = "sequence_settings";
     new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(MSEQ_SETTINGS, seq_settings)));
+        std::make_pair(s,
+                       FUKA_Config_Utils::build_branch<Tree>(MSEQ_SETTINGS,
+                                                             seq_settings)));
     s = "metadata";
     new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(MMETA_PARAMS, metadata)));
+        std::make_pair(s,
+                       FUKA_Config_Utils::build_branch<Tree>(MMETA_PARAMS,
+                                                             metadata)));
 
     if (ofile != "null") {
         //this will update outputdir if ofile includes a path
@@ -147,7 +170,10 @@ void kadath_config_boost<ParamC>::write_config(std::string ofile) {
     }
 
     s = config_filename_abs();
-    pt::write_info(s, new_tree);
+    // written under a temporary name and renamed: other ranks read it right after a barrier
+    std::string const tmp = atomic_tmp_name(s);
+    pt::write_info(tmp, new_tree);
+    atomic_commit(tmp, s);
 }
 
 template <typename ParamC>
@@ -167,25 +193,34 @@ void kadath_config_boost<ParamC>::write_minimal_config(std::string ofile) {
             if (key.second.empty())
                 new_tree.put(news.c_str(), key.second.data());
             else
-                add_branch_data(new_tree, key.second, news);
+                FUKA_Config_Utils::add_branch_data(new_tree, key.second, news);
         }
     }
 
     // add branches for fields, stages, and controls
     s = "stages";
-    auto stage_map = append_map(MSTAGE, container.get_stage_map(), stages);
-    new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(stage_map, stages, true)));
+    auto stage_map = FUKA_Config_Utils::append_map(MSTAGE,
+                                                   container.get_stage_map(),
+                                                   stages);
+    new_tree.push_back(std::make_pair(
+        s,
+        FUKA_Config_Utils::build_branch<Tree>(stage_map, stages, true)));
     s = "sequence_settings";
     new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(MSEQ_SETTINGS, seq_settings)));
+        std::make_pair(s,
+                       FUKA_Config_Utils::build_branch<Tree>(MSEQ_SETTINGS,
+                                                             seq_settings)));
     s = "sequence_controls";
-    auto control_map = append_map(MCONTROLS, MMIN_CONTROLS, controls);
-    new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(control_map, controls, true)));
+    auto control_map =
+        FUKA_Config_Utils::append_map(MCONTROLS, MMIN_CONTROLS, controls);
+    new_tree.push_back(std::make_pair(
+        s,
+        FUKA_Config_Utils::build_branch<Tree>(control_map, controls, true)));
     s = "metadata";
     new_tree.push_back(
-        std::make_pair(s, build_branch<Tree>(MMETA_PARAMS, metadata)));
+        std::make_pair(s,
+                       FUKA_Config_Utils::build_branch<Tree>(MMETA_PARAMS,
+                                                             metadata)));
 
     if (ofile != "null") {
         //this will update outputdir if ofile includes a path
@@ -193,7 +228,10 @@ void kadath_config_boost<ParamC>::write_minimal_config(std::string ofile) {
     }
 
     s = config_filename_abs();
-    pt::write_info(s, new_tree);
+    // written under a temporary name and renamed: other ranks read it right after a barrier
+    std::string const tmp = atomic_tmp_name(s);
+    pt::write_info(tmp, new_tree);
+    atomic_commit(tmp, s);
 }
 
 /**
@@ -213,7 +251,7 @@ std::ostream& operator<<(std::ostream& out,
     n /= 2;
     std::string title = std::string(n, '*') + s + std::string(n, '*');
     out << title << std::endl;
-    print_params(MMETA_PARAMS, config.get_metadata(), out);
+    FUKA_Config_Utils::print_params(MMETA_PARAMS, config.get_metadata(), out);
     return out;
 }
 

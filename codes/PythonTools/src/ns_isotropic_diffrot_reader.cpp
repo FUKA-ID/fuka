@@ -23,11 +23,14 @@
 #include "Configurator/config_bco.hpp"
 #include "EOS/EOS.hh"
 #include "EOS/FUKA_EOS_Utilities.hh"
-#include "Solvers/ns_isotropic/ns_isotropic_exporter.hpp"
+#include "FUKA_Solvers/NS_isotropic/ns_isotropic_exporter.hpp"
 #include "bco_utilities.hpp"
 #include "include/fuka_py.hpp"
 #include "kadath_adapted_polar.hpp"
 #include "python_reader.hpp"
+using namespace Kadath;
+using namespace Kadath::FUKA_Config;
+using namespace Kadath::FUKA_pyTools;
 using namespace Kadath::Margherita;
 
 // the space type

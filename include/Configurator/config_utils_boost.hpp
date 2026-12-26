@@ -33,6 +33,7 @@
 #include <type_traits>
 #include <typeinfo>
 #include <variant>
+#include "FUKA_Solvers/utilities/solver/collective_error.hpp"
 #include "config_enums.hpp"
 namespace pt = boost::property_tree;
 

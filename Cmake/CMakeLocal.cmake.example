@@ -1,0 +1,23 @@
+# Optional local settings, read by the library build and by the codes built against it.
+#
+# Copy this file to Cmake/CMakeLocal.cmake (ignored by git, so local edits never conflict with an update) and
+# uncomment what this machine needs. Without a Cmake/CMakeLocal.cmake every dependency is searched for.
+#
+# Dependencies are found automatically (Cmake/KadathDependencies.cmake). Prefer search hints to fixed link lines:
+#   environment: MKLROOT, FFTW_ROOT, GSL_ROOT_DIR, MUMPS_ROOT, METIS_ROOT, PARMETIS_ROOT, SCOTCH_ROOT, GRHAYL_ROOT
+#   cmake:       -DKADATH_LINALG=MKL|SCALAPACK, -DKADATH_MKL_THREADING=sequential|gnu_thread|intel_thread,
+#                -DKADATH_MKL_MPI=intelmpi|openmpi|mpich, -DBLA_VENDOR=OpenBLAS (non-MKL BLAS/LAPACK),
+#                -DMUMPS=OFF, -DKADATH_FORTRAN_RUNTIME=..., -DKADATH_EXPORTER_ONLY=ON, -DCMAKE_PREFIX_PATH=...
+#
+# Library for exporters / readers only (no Newton solver, MPI, ScaLAPACK or MUMPS; defines DEFAULT_KAD_MEM):
+#set (KADATH_EXPORTER_ONLY ON)
+#
+# A variable set here replaces the search for that dependency. The library build records it for the codes, so
+# rebuild the library after changing one.
+#set (FFTW_LIBRARIES "$ENV{FFTW_ROOT}/lib/libfftw3.so")
+#set (FFTW_INCLUDES "$ENV{FFTW_ROOT}/include")
+#set (GSL_LIBRARIES "$ENV{GSL_ROOT}/lib/libgsl.so;$ENV{GSL_ROOT}/lib/libgslcblas.so")
+#set (GSL_INCLUDE_DIR "$ENV{GSL_ROOT}/include")
+#set (LAPACK_LIBRARIES "$ENV{BLAS_ROOT}/lib/libopenblas.so")
+#set (SCALAPACK_LIBRARIES "-L$ENV{MKLROOT}/lib/ -Wl,--start-group -lmkl_intel_lp64 -lmkl_sequential -lmkl_core -lmkl_blacs_intelmpi_lp64 -Wl,--end-group -lgomp -lpthread -lmkl_scalapack_lp64 -lm -ldl")
+#set (BLACS_LIBRARIES "/usr/lib/x86_64-linux-gnu/libblacs-openmpi.so")

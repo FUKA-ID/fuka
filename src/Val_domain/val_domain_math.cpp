@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -139,6 +140,7 @@ Val_domain operator+ (const Val_domain& so) {
 
 Val_domain operator- (const Val_domain& so) {
 	Val_domain res (so) ;
+	res.del_deriv() ;  // the copy holds the derivatives of so
 	if (so.in_conf)
 		*res.c *= -1 ;
 	if (so.in_coef) 
@@ -322,6 +324,7 @@ Val_domain operator* (const Val_domain& so, double x) {
 		return so ;
 	else {
 	Val_domain res (so) ;
+	res.del_deriv() ;  // the copy holds the derivatives of so
 	if (res.in_conf)
 		*res.c *= x ;
 	if (res.in_coef)
@@ -345,6 +348,7 @@ Val_domain operator* (const Val_domain& so, int nn) {
 		} 
 		else {
 		Val_domain res (so) ;
+		res.del_deriv() ;  // the copy holds the derivatives of so
 		if (res.in_conf)
 			*res.c *= nn ;
 		if (res.in_coef)
@@ -368,6 +372,7 @@ Val_domain operator* (const Val_domain& so, long int nn) {
 		} 
 		else {
 		Val_domain res (so) ;
+		res.del_deriv() ;  // the copy holds the derivatives of so
 		if (res.in_conf)
 			*res.c *= static_cast<double>(nn) ;
 		if (res.in_coef)
@@ -403,6 +408,7 @@ Val_domain operator/ (const Val_domain& so, double x) {
 		return so ;
 	else {
 	Val_domain res (so) ;
+	res.del_deriv() ;  // the copy holds the derivatives of so
 	if (res.in_conf)
 		*res.c /= x ;
 	if (res.in_coef)

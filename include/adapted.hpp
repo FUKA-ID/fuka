@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -681,6 +682,19 @@ class Space_spheric_adapted : public Space {
 	*/
 	Space_spheric_adapted (int ttype, const Point& cr, const Dim_array& nbr, const Array<double>& bounds) ;
      Space_spheric_adapted (int ttype, const Point& cr, const Dim_array& nbr, const std::vector<double>& bounds) ;
+	/**
+	* Constructor with the number of points of each domain (one \c Dim_array per domain, \c bounds.size()+1 of them).
+	* Domains 1 and 2 (the adapted pair) share their angular numbers of points: the adapted surface is one set of unknowns.
+	* Other neighbours with different angular numbers of points are matched by import
+	* (\c System_of_eqs::add_eq_matching_interface).
+	* @param ttype [input] : the type of basis.
+	* @param cr [input] : absolute coordinates of the center.
+	* @param nbr [input] : number of points of each domain.
+	* @param bounds [input] : radii of the various shells (and also determines the total number of domains).
+	* @throws std::invalid_argument if \c nbr does not hold one \c Dim_array per domain, if there are fewer than four
+	* domains or if domains 1 and 2 have different angular numbers of points.
+	*/
+     Space_spheric_adapted (int ttype, const Point& cr, const std::vector<Dim_array>& nbr, const std::vector<double>& bounds) ;
 	Space_spheric_adapted (FILE*) ; ///< Constructor from a file
      Space_spheric_adapted (Space_spheric_adapted const &) ;
 	virtual ~Space_spheric_adapted() ; ///< Destructor

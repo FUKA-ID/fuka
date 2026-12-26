@@ -61,6 +61,10 @@ class BCO_INFO {
    */
     BCO_INFO() : bco_stages(MSTAGE) { bco_params.fill(std::nan("1")); }
 
+    /// Virtual: BIN_INFO owns its objects (BCO_BH_INFO, BCO_NS_INFO) through
+    /// pointers to BCO_INFO.
+    virtual ~BCO_INFO() = default;
+
     /**
    * BCO_INFO copy constructor
    */
@@ -99,7 +103,7 @@ class BCO_INFO {
    * param[output] branch branch containing BCO paramters
    */
     virtual Tree return_branch() {
-        return build_branch<Tree>(MBCO_PARAMS, bco_params);
+        return FUKA_Config_Utils::build_branch<Tree>(MBCO_PARAMS, bco_params);
     }
 
     /**
@@ -130,7 +134,7 @@ class BCO_INFO {
    * param[input] branch branch containing BCO paramters
    */
     virtual void read_params(Tree& branch) {
-        read_keys(bco_map, bco_params, branch);
+        FUKA_Config_Utils::read_keys(bco_map, bco_params, branch);
     }
 
     /**
@@ -162,6 +166,15 @@ class BCO_INFO {
     virtual void set_stage_map(const std::map<std::string, STAGES>& _stages) {
         bco_stages = _stages;
     }
+
+    /**
+   * BCO_INFO::update_legacy_stages
+   * Map stage names of older configs to the current stages after reading.
+   *
+   * @param[inout] stages stage toggles read from the config
+   */
+    virtual void update_legacy_stages(
+        std::array<bool, NUM_STAGES>& /*stages*/) const {}
 
     /**
    * BCO_INFO::operator()
@@ -348,6 +361,21 @@ class BCO_BH_INFO : public BCO_INFO {
 
 class BCO_NS_INFO : public BCO_INFO {
    public:
+    /**
+   * BCO_NS_INFO::update_legacy_stages
+   * Older NS configs name the uniformly rotating stage total_bc: it is read
+   * as uniform_rotation.
+   *
+   * @param[inout] stages stage toggles read from the config
+   */
+    void update_legacy_stages(
+        std::array<bool, NUM_STAGES>& stages) const override {
+        if (stages[STAGES::TOTAL_BC]) {
+            stages[STAGES::TOTAL_BC] = false;
+            stages[STAGES::UNIFORM_ROT] = true;
+        }
+    }
+
     using vars_t = std::variant<double, int, std::string>;
     using EOSArray = std::array<vars_t, NUM_BCO_PARAMS>;
     using EOSMap = std::map<std::string, EOS_PARAMS>;
@@ -473,16 +501,15 @@ class BCO_NS_INFO : public BCO_INFO {
    * @param[input] branch input branch to read bco and eos params from
    */
     virtual void read_params(Tree& branch) override {
-        read_keys(bco_map, bco_params, branch);
-        read_keys(eos_map, eos_params, branch);
+        FUKA_Config_Utils::read_keys(bco_map, bco_params, branch);
+        FUKA_Config_Utils::read_keys(eos_map, eos_params, branch);
 
         if (branch.find("differential_rotation") != branch.not_found())
-            read_keys(diffrot_map,
-                      diffrot_params,
-                      read_branch(branch, "differential_rotation"));
-        // if(!is_storage_all_nan(diffrot_params)) {
-        //   print_params(diffrot_map, diffrot_params);
-        // }
+            FUKA_Config_Utils::read_keys(
+                diffrot_map,
+                diffrot_params,
+                FUKA_Config_Utils::read_branch(branch,
+                                               "differential_rotation"));
     }
 
     /**
@@ -493,14 +520,16 @@ class BCO_NS_INFO : public BCO_INFO {
    */
     //
     virtual Tree return_branch() override {
-        Tree branch(build_branch<Tree>(bco_map, bco_params));
-        Tree eos_childs = build_branch<Tree>(eos_map, eos_params);
+        Tree branch(FUKA_Config_Utils::build_branch<Tree>(bco_map, bco_params));
+        Tree eos_childs =
+            FUKA_Config_Utils::build_branch<Tree>(eos_map, eos_params);
         for (auto child : eos_childs)
             branch.push_back(child);
 
-        if (!is_storage_all_nan(diffrot_params)) {
+        if (!FUKA_Config_Utils::is_storage_all_nan(diffrot_params)) {
             Tree diffrot_branch(
-                build_branch<Tree>(diffrot_map, diffrot_params));
+                FUKA_Config_Utils::build_branch<Tree>(diffrot_map,
+                                                      diffrot_params));
             branch.add_child("differential_rotation", diffrot_branch);
         }
         return branch;

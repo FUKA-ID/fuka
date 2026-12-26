@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -35,8 +36,7 @@ void Space_adapted_bh::add_bc_inf (System_of_eqs& sys, const char* name, int nus
 void Space_adapted_bh::add_eq (System_of_eqs& sys, const char* eq, const char* rac, const char* rac_der, int nused, Array<int>** pused)  {
   for(int dom = 2; dom < sys.get_dom_max(); ++dom) {
   	sys.add_eq_inside (dom, eq, nused, pused) ;
-  	sys.add_eq_matching (dom, OUTER_BC, rac, nused, pused) ;
-  	sys.add_eq_matching (dom, OUTER_BC, rac_der, nused, pused) ;
+  	sys.add_eq_matching_interface (dom, rac, rac_der, nused, pused) ;
   }
 
 	 //Compactified domain

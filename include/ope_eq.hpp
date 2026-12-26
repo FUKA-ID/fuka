@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -22,6 +23,7 @@
 
 #include "term_eq.hpp"
 #include "memory.hpp"
+#include <memory>
 
 namespace Kadath {
 
@@ -29,6 +31,8 @@ namespace Kadath {
  * Abstract class that describes the various operators that can appear in the equations.
  * It can not be instanciated and one must use the derived classes.
  * It works at the \c Term_eq level (i.e. on a given \c Domain and using the dual quantities required by the automatic differentiation technique).
+ * A derived operator implements \c compute (not \c action, which is not virtual) and evaluates its parts with
+ * their \c action.
  * \ingroup systems
  */
 class Ope_eq : public MemoryMappable {
@@ -62,9 +66,39 @@ class Ope_eq : public MemoryMappable {
 
 		/**
 		* Computes the action of the current \c Ope_eq using its various parts.
+		* In a Jacobian column or product (System_of_eqs::prune_active: do_col_J, do_JX) a subtree whose derivative is zero is not
+		* recomputed: its result (the current value with a zero derivative) is taken from a cache valid as long
+		* as the fields are unchanged (System_of_eqs::field_generation).
 		* @return the \c Term_eq containing the result.
 		*/
-		virtual Term_eq action() const = 0;
+		Term_eq action() const ;
+		/**
+		* Computes the result of the operator from its parts. This is the function a new operator overrides; it is
+		* called through \c action, which adds the caching of the Jacobian shortcuts.
+		* @return the \c Term_eq containing the result.
+		*/
+		virtual Term_eq compute() const = 0;
+		/**
+		* @return true if the derivative of the result is zero in the current Jacobian column, i.e. the operator
+		* depends only on its parts (no metric, no other domain) and every part has a zero derivative.
+		*/
+		bool der_is_zero() const ;
+	protected:
+		/**
+		* Uncached test of \c der_is_zero (overridden by the leaves).
+		* @return true if the derivative of the result is zero in the current Jacobian column.
+		*/
+		virtual bool der_zero_local() const ;
+	private:
+		mutable long zero_stamp = -1 ; ///< Column stamp of \c zero_flag.
+		mutable bool zero_flag = false ; ///< Result of \c der_is_zero for \c zero_stamp.
+		mutable long cache_generation = -1 ; ///< Field generation of \c cache.
+		mutable std::unique_ptr<Term_eq> cache ; ///< Result with a zero derivative.
+		mutable bool der_request = false ; ///< Set by the parent: return the derivative (as the value) only.
+		mutable long val_generation = -1 ; ///< Field generation of \c val_cache.
+		mutable std::unique_ptr<Term_eq> val_cache ; ///< Value (no derivative) of the result.
+		bool request_derivatives () const ; ///< Linear in the parts with a non-zero derivative: ask them for it.
+		static Term_eq derivative_as_value (const Term_eq&) ; ///< The derivative of a result as the value of a \c Term_eq.
 } ;
 
 /**
@@ -79,6 +113,7 @@ class Ope_id : public Ope_eq {
 		char* name_ind ; ///< The names of the various indices (if a \c Tensor of valence >0)
 		Array<int>* type_ind ; ///< The type of the indices.
 		bool need_sum ; ///< True if an inner contraction is needed to compute the result.
+		virtual bool der_zero_local() const ;
 
 	public:
 		/**
@@ -98,7 +133,7 @@ class Ope_id : public Ope_eq {
 		Ope_id (const System_of_eqs*, const Term_eq*) ;
 		virtual ~Ope_id() ; ///< Destructor.
 	public:
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 
@@ -120,7 +155,7 @@ class Ope_pow : public Ope_eq {
 		Ope_pow(const System_of_eqs* syst, int pow, Ope_eq* so) ;
 		virtual ~Ope_pow() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -138,7 +173,7 @@ class Ope_minus : public Ope_eq {
 		Ope_minus(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_minus() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -157,7 +192,7 @@ class Ope_add : public Ope_eq {
 		Ope_add(const System_of_eqs*, Ope_eq* aa, Ope_eq* bb) ;
 		virtual ~Ope_add() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -176,7 +211,7 @@ class Ope_sub : public Ope_eq {
 		Ope_sub(const System_of_eqs* syst, Ope_eq* aa, Ope_eq* bb) ;
 		virtual ~Ope_sub() ;///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -196,7 +231,7 @@ class Ope_mult : public Ope_eq {
 		Ope_mult(const System_of_eqs* syst, Ope_eq* aa, Ope_eq* bb) ;
 		virtual ~Ope_mult() ;///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -216,7 +251,7 @@ class Ope_div: public Ope_eq {
 		Ope_div(const System_of_eqs* syst, Ope_eq* aa, Ope_eq* bb) ;
 		virtual ~Ope_div() ;///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -235,7 +270,7 @@ class Ope_lap: public Ope_eq {
 		Ope_lap(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_lap() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -254,7 +289,7 @@ class Ope_dtime: public Ope_eq {
 		Ope_dtime(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_dtime() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -274,7 +309,7 @@ class Ope_ddtime: public Ope_eq {
 		Ope_ddtime(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_ddtime() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -293,7 +328,7 @@ class Ope_lap2: public Ope_eq {
 		Ope_lap2(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_lap2() ;///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -316,7 +351,7 @@ class Ope_dn: public Ope_eq {
 		Ope_dn(const System_of_eqs* syst, int bb, Ope_eq* so) ;
 		virtual ~Ope_dn() ;///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -335,7 +370,7 @@ class Ope_grad: public Ope_eq {
 		Ope_grad(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_grad() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -355,7 +390,7 @@ class Ope_scal: public Ope_eq {
 		Ope_scal(const System_of_eqs* syst, Ope_eq* aa, Ope_eq* bb) ;
 		virtual ~Ope_scal() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -380,7 +415,7 @@ class Ope_der: public Ope_eq {
 		Ope_der(const System_of_eqs* syst, int typeder, char indder, Ope_eq* so) ;
 		virtual ~Ope_der() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -405,7 +440,7 @@ class Ope_der_flat: public Ope_eq {
 		Ope_der_flat(const System_of_eqs* syst, int typeder, char indder, Ope_eq* so) ;
 		virtual ~Ope_der_flat() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -430,7 +465,7 @@ class Ope_der_background: public Ope_eq {
 		Ope_der_background(const System_of_eqs* syst, int typeder, char indder, Ope_eq* so) ;
 		virtual ~Ope_der_background() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -452,7 +487,7 @@ class Ope_int: public Ope_eq {
 		Ope_int(const System_of_eqs* syst, int bb, Ope_eq* so) ;
 		virtual ~Ope_int() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -470,7 +505,7 @@ class Ope_int_volume: public Ope_eq {
 		Ope_int_volume (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_int_volume() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -493,7 +528,7 @@ class Ope_def: public Ope_eq {
 		*/
 		Ope_def (const System_of_eqs* syst, Ope_eq* so, int val, char* name, Array<int>* ttype) ;
 		virtual ~Ope_def() ;
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 		Term_eq* get_res() ; ///< Returns the result.
 		void compute_res() ; ///< Forces the computation of the result (when things have changed).
 } ;
@@ -513,7 +548,7 @@ class Ope_mult_r: public Ope_eq {
 		Ope_mult_r (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_mult_r() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -531,7 +566,7 @@ class Ope_mult_x: public Ope_eq {
 		Ope_mult_x (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_mult_x() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -549,7 +584,7 @@ class Ope_srdr: public Ope_eq {
 		Ope_srdr (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_srdr() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 
@@ -569,7 +604,7 @@ class Ope_ddr: public Ope_eq {
 		Ope_ddr (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_ddr() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -587,7 +622,7 @@ class Ope_dr: public Ope_eq {
 		Ope_dr (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_dr() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -605,7 +640,7 @@ class Ope_ddp: public Ope_eq {
 		Ope_ddp (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_ddp() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -623,7 +658,7 @@ class Ope_dt: public Ope_eq {
 		Ope_dt (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_dt() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -641,7 +676,7 @@ class Ope_ddt: public Ope_eq {
 		Ope_ddt (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_ddt() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -659,7 +694,7 @@ class Ope_div_r: public Ope_eq {
 		Ope_div_r (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_r() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -677,7 +712,7 @@ class Ope_div_rsint: public Ope_eq {
 		Ope_div_rsint (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_rsint() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -695,7 +730,7 @@ class Ope_mult_rsint: public Ope_eq {
 		Ope_mult_rsint (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_mult_rsint() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -713,7 +748,7 @@ class Ope_div_cost: public Ope_eq {
 		Ope_div_cost (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_cost() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 
@@ -733,7 +768,7 @@ class Ope_div_xpone: public Ope_eq {
 		Ope_div_xpone (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_xpone() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -751,7 +786,7 @@ class Ope_div_1mx2: public Ope_eq {
 		Ope_div_1mx2 (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_1mx2() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -769,7 +804,7 @@ class Ope_div_1mrsL: public Ope_eq {
 		Ope_div_1mrsL (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_1mrsL() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -787,7 +822,7 @@ class Ope_mult_1mrsL: public Ope_eq {
 		Ope_mult_1mrsL (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_mult_1mrsL() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -805,7 +840,7 @@ class Ope_mult_sint: public Ope_eq {
 		Ope_mult_sint (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_mult_sint() ; ///> Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -823,7 +858,7 @@ class Ope_div_sint: public Ope_eq {
 		Ope_div_sint (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_div_sint() ; ///> Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 
@@ -844,7 +879,7 @@ class Ope_partial : public Ope_eq {
 		Ope_partial (const System_of_eqs* syst, char name, Ope_eq* so) ;
 		virtual ~Ope_partial() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -861,7 +896,7 @@ class Ope_determinant : public Ope_eq {
 		Ope_determinant (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_determinant() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -878,7 +913,7 @@ class Ope_inverse : public Ope_eq {
 		Ope_inverse (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_inverse() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -896,7 +931,7 @@ class Ope_inverse_nodet : public Ope_eq {
 		Ope_inverse_nodet (const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_inverse_nodet() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -916,7 +951,7 @@ class Ope_partial_var : public Ope_eq {
 		Ope_partial_var (const System_of_eqs* syst, int, Ope_eq* so) ;
 		virtual ~Ope_partial_var() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -945,7 +980,7 @@ class Ope_mode : public Ope_eq {
 		Ope_mode (const System_of_eqs*, int bb, const Index& ind, double val, Ope_eq* so) ;
 		virtual ~Ope_mode() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -968,7 +1003,7 @@ class Ope_val_mode : public Ope_eq {
 		Ope_val_mode (const System_of_eqs* syst, const Index& ind, double val, Ope_eq* so) ;
 		virtual ~Ope_val_mode() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -989,7 +1024,7 @@ class Ope_val : public Ope_eq {
 		Ope_val(const System_of_eqs* syst, const Index& ind, Ope_eq* so) ;
 		virtual ~Ope_val() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1010,7 +1045,7 @@ class Ope_point : public Ope_eq {
 		Ope_point(const System_of_eqs* syst, const Point& pp, Ope_eq* so) ;
 		virtual ~Ope_point() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1029,7 +1064,7 @@ class Ope_val_ori : public Ope_eq {
 		Ope_val_ori(const System_of_eqs* syst, int dd, Ope_eq* so) ;
 		virtual ~Ope_val_ori() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1047,7 +1082,7 @@ class Ope_sqrt: public Ope_eq {
 		Ope_sqrt(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_sqrt() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1065,7 +1100,7 @@ class Ope_sqrt_anti: public Ope_eq {
 		Ope_sqrt_anti(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_sqrt_anti() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1084,7 +1119,7 @@ class Ope_sqrt_nonstd: public Ope_eq {
 		Ope_sqrt_nonstd(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_sqrt_nonstd() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1102,7 +1137,7 @@ class Ope_exp: public Ope_eq {
 		Ope_exp(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_exp() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1120,7 +1155,7 @@ class Ope_log: public Ope_eq {
 		Ope_log(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_log() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1138,7 +1173,7 @@ class Ope_cosh: public Ope_eq {
 		Ope_cosh(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_cosh() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1156,7 +1191,7 @@ class Ope_sinh: public Ope_eq {
 		Ope_sinh(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_sinh() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 
@@ -1175,7 +1210,7 @@ class Ope_atanh: public Ope_eq {
 		Ope_atanh(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_atanh() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1193,7 +1228,7 @@ class Ope_cos: public Ope_eq {
 		Ope_cos(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_cos() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1211,7 +1246,7 @@ class Ope_sin: public Ope_eq {
 		Ope_sin(const System_of_eqs* syst, Ope_eq* so) ;
 		virtual ~Ope_sin() ; ///< Destructor.
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1229,7 +1264,7 @@ class Ope_fit_waves : public Ope_eq {
 	    Ope_fit_waves (const System_of_eqs* syst, Ope_eq* so, Ope_eq* ome) ;
 	    virtual ~Ope_fit_waves() ; ///< Destructor
 
-	    virtual Term_eq action() const ;
+	    virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1252,7 +1287,7 @@ class Ope_user: public Ope_eq {
 		*/
 		Ope_user (const System_of_eqs* syst, Term_eq (*zeope) (const Term_eq&, Param*), Param* par, Ope_eq* so) ;
 		virtual ~Ope_user() ; ///< Destructor
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1276,7 +1311,7 @@ class Ope_user_bin: public Ope_eq {
 		*/
 		Ope_user_bin (const System_of_eqs* syst, Term_eq (*zeope) (const Term_eq&, const Term_eq&, Param*), Param* par, Ope_eq* aa, Ope_eq* bb) ;
 		virtual ~Ope_user_bin() ; ///< Destructor.
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 
@@ -1306,7 +1341,7 @@ class Ope_import: public Ope_eq {
 		Ope_import(const System_of_eqs* syst, int dd, int bb, const char* field) ;
 		virtual ~Ope_import() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1328,7 +1363,7 @@ class Ope_change_basis: public Ope_eq {
 		Ope_change_basis(const System_of_eqs* syst, int target, Ope_eq* so) ;
 		virtual ~Ope_change_basis() ; ///< Destructor
 
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 } ;
 
 /**
@@ -1349,7 +1384,7 @@ class Ope_def_global : public Ope_eq {
 		*/
 		Ope_def_global (const System_of_eqs* syst, int dom, const char* name_ope) ;
 		virtual ~Ope_def_global() ;
-		virtual Term_eq action() const ;
+		virtual Term_eq compute() const ;
 		Term_eq* get_res() ;///< Returns the result.
 		void compute_res() ; ///< Forces the computation of the result (when things have changed).
 } ;

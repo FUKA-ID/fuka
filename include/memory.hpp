@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2019 Ludwig Jens Papenfort
 
@@ -34,9 +35,10 @@
 // this is slower than the hash map
 // #define KADATH_VECTORMAP
 
-// Only use this for exporting!
-// "bad" hack to enable multi-threaded interpolation
-// #define DEFAULT_KAD_MEM
+// DEFAULT_KAD_MEM: plain new/delete instead of the memory pools below, so several threads can interpolate (the
+// exporters' copy constructors). Defined for the library and every code built against it by the exporter-only build
+// (cmake -DKADATH_EXPORTER_ONLY=ON, see installation.md); never define it by hand, the library and its users must
+// agree. Much slower for the solvers.
 
 #ifdef DEFAULT_KAD_MEM
 #define KADATH_VECTORMAP
@@ -63,7 +65,7 @@ namespace Kadath {
 
 class coef_mem {
   private:
-    static std::array<std::unique_ptr<double>,2> mem_ptrs;
+    static std::array<std::unique_ptr<double[]>,2> mem_ptrs;
     static std::array<size_t,2> lengths;
 
   public:

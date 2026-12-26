@@ -74,8 +74,6 @@ struct functor_wrapper {
     }
 };
 
-using namespace Kadath::FUKA_Config;
-
 /**
  * @brief Dispatcher class: Encapsulates all decision-making logic for various
  * EOS'

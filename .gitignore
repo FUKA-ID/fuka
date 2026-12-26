@@ -5,7 +5,7 @@ build_*/**/*
 **/bin/*
 !build*/CMakeLists.txt
 !build*/compile
-./lib
+/lib/
 *.so
 *.a
 *compile*
@@ -19,6 +19,7 @@ codes/**
 !codes/**/*.hpp
 !codes/**/CMakeLists.txt
 !codes/**/*.py
+!codes/**/README.md
 
 # keep build output ignored
 codes/**/build/**
@@ -26,3 +27,5 @@ codes/**/CMakeFiles/**
 
 **/CIs
 include/FUKA_Solvers/utilities/fuka_version.hpp
+# local build settings (copied from Cmake/CMakeLocal.cmake.example)
+/Cmake/CMakeLocal.cmake

@@ -10,7 +10,8 @@ mkdir -p build
 cd build
 rm -fr ./*
 
-cmake -DCMAKE_C_COMPILER=$KAD_CC -DCMAKE_CXX_COMPILER=$KAD_CXX -DPAR_VERSION=ON -DCMAKE_BUILD_TYPE=Release -DGRHAYL_EOS=OFF  ..
-#cmake -DCMAKE_C_COMPILER=$KAD_CC -DCMAKE_CXX_COMPILER=$KAD_CXX -DPAR_VERSION=OFF -DCMAKE_BUILD_TYPE=Release ..
+# Extra arguments go to cmake, e.g. `. compile -DGRHAYL_EOS=ON` or `-DKADATH_EXPORTER_ONLY=ON`
+# for the library. The codes (whose compile is a link to this script) take these options from the library build.
+cmake -DCMAKE_C_COMPILER=$KAD_CC -DCMAKE_CXX_COMPILER=$KAD_CXX -DCMAKE_BUILD_TYPE=Release "$@" ..
 
 make -j$KAD_NUMC

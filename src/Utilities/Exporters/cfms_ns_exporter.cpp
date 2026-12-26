@@ -1,5 +1,5 @@
 #include <EOS/FUKA_EOS_Utilities.hh>
-#include "Solvers/ns_3d_xcts/ns_exporter.hpp"
+#include "FUKA_Solvers/NS_XCTS/utilities/NS_XCTS_exporter.hpp"
 
 namespace Kadath::FUKA_Solvers {
 #ifdef DEFAULT_KAD_MEM
@@ -61,7 +61,7 @@ CFMS_NS_Exporter& CFMS_NS_Exporter::operator=(const CFMS_NS_Exporter& b) {
 
 void CFMS_NS_Exporter::initialize_eos() {
     using namespace Kadath::FUKA_EOS;
-    EOS_initialize::init(*bconfig);
+    initialize_EOS(*bconfig);
     eos_file = (*bconfig).template eos<std::string>(
         Kadath::FUKA_Config::EOS_PARAMS::EOSFILE);
     eos_type = (*bconfig).template eos<std::string>(

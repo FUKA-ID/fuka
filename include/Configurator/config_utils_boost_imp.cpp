@@ -75,15 +75,12 @@ void get_branch_nodes(const map_t& storage_map,
                     storage[idx] = node.first;
                     idx++;
                 } else {
-                    std::cerr
-                        << "Err: index out of range while gathering nodes."
-                        << std::endl;
-                    std::_Exit(EXIT_FAILURE);
+                    throw FUKA_Solvers::Collective_error(
+                        "index out of range while gathering config nodes");
                 }
             } else {
-                std::cerr << "Err: " << tstr << " not a recognized node"
-                          << std::endl;
-                std::_Exit(EXIT_FAILURE);
+                throw FUKA_Solvers::Collective_error(
+                    tstr + " is not a recognized config node");
             }
         }
     }

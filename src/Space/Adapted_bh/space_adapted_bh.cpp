@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -17,8 +18,10 @@
     along with Kadath.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <stdexcept>
 #include "headcpp.hpp"
 #include "adapted_bh.hpp"
+#include "space_orders.hpp"
 #include "utilities.hpp"
 #include "point.hpp"
 #include "scalar.hpp"
@@ -26,29 +29,36 @@
 #include "name_tools.hpp"
 #include <vector>
 namespace Kadath {
-Space_adapted_bh::Space_adapted_bh (int ttype, const Point& center, const Dim_array& res, const std::vector<double>& BH_bounds) {
-   enum bound_index {RIN=0, RMID=1, NUM_IND};
+Space_adapted_bh::Space_adapted_bh (int ttype, const Point& center, const Dim_array& res, const std::vector<double>& BH_bounds) :
+   Space_adapted_bh (ttype, center, std::vector<Dim_array>(BH_bounds.size()+1, res), BH_bounds) {}
 
+Space_adapted_bh::Space_adapted_bh (int ttype, const Point& center, const std::vector<Dim_array>& res, const std::vector<double>& BH_bounds) {
+   enum bound_index {RIN=0, RMID=1, NUM_IND};
    ndim = 3 ;
    
    nbr_domains = BH_bounds.size()+1 ;
+   if (nbr_domains<4)
+       throw std::invalid_argument("Space_adapted_bh: at least four domains (three bounds) needed") ;
+   space_orders::check_orders_per_domain("Space_adapted_bh", res, nbr_domains) ;
+   // other interfaces may differ in their angular orders (add_eq_matching_interface)
+   space_orders::check_surface_pair_orders("Space_adapted_bh", res, 1) ;
    type_base = ttype ;
    domains = new Domain* [nbr_domains] ;
    auto gen_bh_domains = [&](const int nuc_i, auto& bounds) {
        int shells = bounds.size()-3;
        Point center (ndim) ;
-       domains[nuc_i] = new Domain_nucleus (nuc_i, ttype, bounds[RIN], center, res) ;
+       domains[nuc_i] = new Domain_nucleus (nuc_i, ttype, bounds[RIN], center, res[nuc_i]) ;
        domains[nuc_i+1] = 
-           new Domain_shell_outer_homothetic (*this, nuc_i+1, ttype, bounds[RIN], bounds[RMID], center, res) ;
+           new Domain_shell_outer_homothetic (*this, nuc_i+1, ttype, bounds[RIN], bounds[RMID], center, res[nuc_i+1]) ;
        domains[nuc_i+2] = 
-           new Domain_shell_inner_homothetic (*this, nuc_i+2, ttype, bounds[RMID], bounds[RMID+1], center, res) ;
+           new Domain_shell_inner_homothetic (*this, nuc_i+2, ttype, bounds[RMID], bounds[RMID+1], center, res[nuc_i+2]) ;
        
        for(int i = 0; i < shells; ++i)
-           domains[nuc_i+3+i] = new Domain_shell(nuc_i+3+i, ttype, bounds[RMID+1+i], bounds[RMID+1+i+1], center, res);
+           domains[nuc_i+3+i] = new Domain_shell(nuc_i+3+i, ttype, bounds[RMID+1+i], bounds[RMID+1+i+1], center, res[nuc_i+3+i]);
    };
    gen_bh_domains(0, BH_bounds);
    
-   domains[nbr_domains-1] = new Domain_compact (nbr_domains-1, ttype, BH_bounds.back(), center, res) ;
+   domains[nbr_domains-1] = new Domain_compact (nbr_domains-1, ttype, BH_bounds.back(), center, res[nbr_domains-1]) ;
 
    const Domain_shell_outer_homothetic* pouter_1 = dynamic_cast<const Domain_shell_outer_homothetic*> (domains[1]) ;
    pouter_1->vars_to_terms() ;

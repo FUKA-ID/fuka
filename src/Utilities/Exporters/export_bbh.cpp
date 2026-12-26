@@ -90,13 +90,10 @@ std::array<std::vector<double>, NUM_VOUT> KadathExportBBH(
 
         // get number of dimensions and construct index
         int ndim = 3;
-        double x_shifted =
-            xx[i] -
-            bconfig(COM);  //shifting carpet [0,0] to the initial center of mass
-        double y_shifted =
-            yy[i] -
-            bconfig(
-                COMY);  //shifting carpet [0,0] to the initial center of mass
+        // the evolution origin is the center of mass, (-COM, COMY) in
+        // Kadath coordinates
+        double x_shifted = xx[i] - bconfig(COM);
+        double y_shifted = yy[i] + bconfig(COMY);
         double xxm = x_shifted - xm;
         double xxp = x_shifted - xp;
 

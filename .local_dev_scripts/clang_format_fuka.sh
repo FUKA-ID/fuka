@@ -18,10 +18,14 @@ source $HOME_KADATH/.venv/bin/activate
 DIRS=(
   codes/FUKA
   codes/PythonTools
+  codes/reader_test
+  codes/tests/fuka_solvers
+  codes/tests/newton_sparse
   include/Configurator
   include/EOS/ghl_eos_helpers/
   include/FUKA_Solvers
-  include/Solvers
+  include/Linear_solvers
+  src/Linear_solvers
   src/Utilities/Configurator
   src/Utilities/EOS
   src/Utilities/Exporters

@@ -31,7 +31,7 @@ disable them from being built within the CMakelist.txt file for systems that do 
 Python install
 * The readers, once built, are composed into a central Python library `fukaID_readers` which
 enables easy and consistent access to readers of all the ID configurations currently supported.
-* The Python libary is written such that additional functionality can either be added via
+* The Python library is written such that additional functionality can either be added via
 the C++ readers or by external Python scripts.
 * The rewritten readers are now composed of common functions that populate `System_of_eqs` 
 KADATH object and the python Dictionary.  This allows for consistency amongst the readers and
@@ -50,7 +50,7 @@ the readers are in geometric units such that `G = c = 1` unless otherwise specif
 `PythonTools` is laid out in the following way
 
 1. `CMakeLists.txt` is the file needed by CMake to compile the codes.  It attempts to find
-the host Python3 and Boost libraries.  If the environment varialbes `PYTHON_ROOT` and `BOOST_ROOT`
+the host Python3 and Boost libraries.  If the environment variables `PYTHON_ROOT` and `BOOST_ROOT`
 are not set, build errors may be encountered.
 2. `compile` is a symbolic link to the script stored in `$HOME_KADATH/build_release` to ease compiling
 3. `src` directory contains a reader for each initial data type which will be built into a 
@@ -71,11 +71,13 @@ initial data stored in `Example_id`
 # 4. Getting Started
 
 1. Use of the `test.py` file gives a very easy introduction to how to import and access
-the Python readers for each ID type
+the Python readers for each ID type. Besides the fields, each reader's `vars` holds e.g.
+`vars['domain_resolutions']`, the orders `[N_r, N_theta, N_phi]` of every domain. The readers build against a normal
+or an exporter-only library (`-DKADATH_EXPORTER_ONLY=ON`, see the installation guide).
 2. For help using `plot_fukaid_1D.py` or `plot_fukaid_2D.py`, simply run these scripts with `--help`
 Simple examples of both:
-    * ```./plot_fukaid_1D.py --bh -f ./Example_id/converged_BH_TOTAL_BC.0.5.0.0.09.dat --vars cPsi --extent -3 3 --log```
-    * ```./plot_fukaid_2D.py --bh -f ./Example_id/converged_BH_TOTAL_BC.0.5.0.0.09.dat --vars cPsi --extent -3 3 -3 3 --log```
+    * ```./plot_fukaid_1D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.s0.r09.dat --vars cPsi --extent -3 3 --log```
+    * ```./plot_fukaid_2D.py --bh -f ./Example_id/BH_TOTAL_BC.0.5.0.s0.r09.dat --vars cPsi --extent -3 3 -3 3 --log```
 
 <b>
 Notes:
@@ -97,11 +99,11 @@ An example of what such a command could look like is:
 ```bash
 ./plot_fukaid_2D.py \
 --bhns \
--f converged_BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.0.1.11-cPsi_2D.pickle \
+-f BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.o0.00807091.a-3.72074e-05.r11-cPsi_2D.pickle \
 --vars cPsi --extent -50 50 -50 50 \
 --landscape --pltshow --log --cbar --vmin -10 --vmax -2 --npts 512 \
 --qvar shift --qpts 64 --qscale 0.05 \
--qf Example_id/converged_BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.0.1.11.dat
+-qf Example_id/BHNS_ECC_RED.togashi.35.0.6.0.52.3.6.q0.487603.o0.00807091.a-3.72074e-05.r11.dat
 ```
 
 
@@ -109,7 +111,7 @@ An example of what such a command could look like is:
 
 The origin Python readers were written by L. Jens Papenfort which have since been rewritten 
 and significantly extended by Samuel Tootle.  
-Konrad Topoloski has also contributed to the python readers by developing the original 
+Konrad Topolski has also contributed to the python readers by developing the original
 BHNS reader which has since been rewritten to be included in this library.
 
 # 7. Outstanding Tasks
@@ -121,7 +123,7 @@ The following are on the list of things to do based on expected level of effort:
 
 # 8. Contributing
 
-1. Feedback and bugs are always a welcomed contribution.  Please report via the bitbucket issue
-tracker
+1. Feedback and bugs are always a welcomed contribution.  Please report via the [GitHub issue
+tracker](https://github.com/FUKA-ID/fuka/issues)
 2. Contributions of additional python scripts or useful tools that would extend the current
 capabilities can either be suggested via the issue tracker or be submitted as a pull request.

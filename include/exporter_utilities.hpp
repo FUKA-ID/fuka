@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <vector>
 #include "kadath.hpp"
 #include "point.hpp"
@@ -553,11 +554,13 @@ void spherical_turduck_fit_origin__all_gfs(fields_ary_t& quants,
    *
    * @brief Fill the excised domain dom_to_fill of a BH exporter: interior
    * points from the exporter's pointwise interpolation of the solution, the
-   * outer boundary points from the inner boundary of src_dom (the same
-   * points). The values are collected first, with const reads only, and then
-   * written into a freshly allocated configuration space of dom_to_fill:
-   * the fields hold only coefficients after loading, and writing through
-   * Val_domain::set would drop them without allocating values (segfault)
+   * outer boundary points from the spectral sum of src_dom at its inner
+   * boundary (same angles; the two domains may have different orders, as in
+   * a refined layout). The values are collected first, with const reads only,
+   * and then written into a freshly allocated configuration space of
+   * dom_to_fill: the fields hold only coefficients after loading, and writing
+   * through Val_domain::set would drop them without allocating values
+   * (segfault)
    *
    * @tparam bh_exporter_t: BH exporter type (XCTS_VARS, get_* accessors)
    * @param[inout] bh_exporter: exporter whose fields are filled
@@ -600,6 +603,21 @@ void partial_fill_excision(bh_exporter_t& bh_exporter,
         {&A->set(2, 3), xcts::XCTS_A23},
         {&A->set(3, 3), xcts::XCTS_A33}};
 
+    // coefficients of src_dom, summed at its inner boundary (none for a
+    // field that is zero there, e.g. the shift of a non-spinning hole)
+    std::vector<std::optional<Array<double>>> src_coefs;
+    for (auto const& target : targets) {
+        Val_domain const& src = (*target.first)(src_dom);
+        if (src.check_if_zero()) {
+            src_coefs.emplace_back();
+            continue;
+        }
+        src.coef();
+        src_coefs.emplace_back(src.get_coef());
+    }
+    Array<double> const theta = dom->get_coloc(1);
+    Array<double> const phi = dom->get_coloc(2);
+
     std::vector<std::vector<double>> values(targets.size());
     Index pos(npts);
     do {
@@ -611,12 +629,16 @@ void partial_fill_excision(bh_exporter_t& bh_exporter,
             for (std::size_t t = 0; t < targets.size(); ++t)
                 values[t].push_back(qv[targets[t].second]);
         } else {
-            Index bcpos(pos);
-            bcpos.set(0) = 0;
-            for (std::size_t t = 0; t < targets.size(); ++t) {
-                Scalar const& field = *targets[t].first;
-                values[t].push_back(field(src_dom)(bcpos));
-            }
+            Point num(3);
+            num.set(1) = -1.;
+            num.set(2) = theta(pos(1));
+            num.set(3) = phi(pos(2));
+            for (std::size_t t = 0; t < targets.size(); ++t)
+                values[t].push_back(src_coefs[t]
+                                        ? (*targets[t].first)(src_dom)
+                                              .get_base()
+                                              .summation(num, *src_coefs[t])
+                                        : 0.);
         }
     } while (pos.inc());
 

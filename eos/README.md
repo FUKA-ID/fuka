@@ -63,12 +63,12 @@ Margherita and now the [GRHayL](https://github.com/GRHayL/GRHayL).
 #### MargheritaEOS
 The construction and evaluation of the EOS is handled by default by a
 standalone version of the Margherita EOS framework developed by [Elias R.
-Most](emost@th.physik.uni-frankfurt.de) For code details see
+Most](mailto:emost@th.physik.uni-frankfurt.de) For code details see
 `$HOME_KADATH/include/EOS/standalone/`
 
 #### GRHayLEOS
 In FUKAv2.3, support has been added to link against the GRHayL library to
-leverage the GRHayLEOS module. While this includes support for hybid
+leverage the GRHayLEOS module. While this includes support for hybrid
 EOS', it provides additional support to ingest 3D temperature dependent
 EOSs in *stellar collapse* format. More information can be found
 [here](https://github.com/GRHayL/GRHayL).
@@ -82,7 +82,7 @@ see `$HOME_KADATH/include/EOS/EOS.hh`.
 
 To initialize an EOS manager, the following parameters need to be set
 within the
-[config](https://github.com/samueltootle/fuka/tree/fuka/include/Configurator/)
+[config](https://github.com/FUKA-ID/fuka/tree/fuka/include/Configurator/)
 file
 
 ```
@@ -103,7 +103,7 @@ to read an EOS from the current directory, one would need to write
 
 #### Polytropes
 Both Margherita and GRHayL (`eostype: Cold_PWPoly, ghl_eos_simple, ghl_eos_hybrid`)
-support poltryopic equations of state which can
+support polytropic equations of state which can
 specified in a `<eos>.polytrope` file.  See, e.g. `eos/apr4.polytrope`
 and `eos/gam2.polytrope`.
 

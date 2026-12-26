@@ -1,3 +1,4 @@
+// clang-format off
 /*
     Copyright 2017 Philippe Grandclement
 
@@ -100,6 +101,18 @@ class Space_bin_bh : public Space {
      */
   Space_bin_bh (int ttype, double dist, const std::vector<double>& BH1_bounds, 
                 const std::vector<double>& BH2_bounds, const std::vector<double>& outer_bounds, int nr);
+
+    /**
+     * Constructor with arbitrary bounds and orders per domain (same domains as above).
+     * @param res [input] : numbers of points of each domain, in the order of the domains. The five bispheric
+     * domains share theirs, with equal first two numbers; each hole's homothetic shells share their angular numbers
+     * (the horizon surface is one set of unknowns). Neighbouring spherical shells with different angular numbers
+     * are matched by import (\c System_of_eqs::add_eq_matching_interface).
+     * @throws std::invalid_argument for orders violating these rules.
+     */
+  Space_bin_bh (int ttype, double dist, const std::vector<double>& BH1_bounds,
+                const std::vector<double>& BH2_bounds, const std::vector<double>& outer_bounds,
+                const std::vector<Dim_array>& res);
 
 	Space_bin_bh (FILE*) ; ///< Constructor from a file
 	Space_bin_bh (Space_bin_bh const &) ;

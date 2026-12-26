@@ -1,5 +1,6 @@
 #include <Configurator/config_binary.hpp>
 #include <EOS/EOS.hh>
+#include <bco_utilities.hpp>
 #include <cmath>
 #include <coord_fields.hpp>
 #include <exporter_utilities.hpp>
@@ -56,10 +57,9 @@ std::array<std::vector<double>, NUM_OUT> KadathExportBHNS(
     double rbh;
     int ndom = space.get_nbr_domains();
 
-    Index center_pos(space.get_domain(space.NS)->get_nbr_points());
-    double xm = space.get_domain(space.NS)->get_cart(1)(center_pos);
-    double xp = space.get_domain(space.BH)->get_cart(1)(center_pos);
-    double xo = space.get_domain(ndom - 1)->get_cart(1)(center_pos);
+    // centres of the star and the hole
+    double xm = Kadath::bco_utils::get_center(space, space.NS);
+    double xp = Kadath::bco_utils::get_center(space, space.BH);
 
     /* Setup system of equations for Aij and Matter terms */
     Metric_flat fmet(space, basis);
@@ -180,13 +180,10 @@ std::array<std::vector<double>, NUM_OUT> KadathExportBHNS(
 
         // get number of dimensions and construct index
         int ndim = 3;
-        double x_shifted =
-            xx[i] -
-            bconfig(COM);  //shifting carpet [0,0] to the initial center of mass
-        double y_shifted =
-            yy[i] -
-            bconfig(
-                COMY);  //shifting carpet [0,0] to the initial center of mass
+        // the evolution origin is the center of mass, (-COM, COMY) in
+        // Kadath coordinates
+        double x_shifted = xx[i] - bconfig(COM);
+        double y_shifted = yy[i] + bconfig(COMY);
         double xxp = x_shifted - xp;
         double r2yz = y_shifted * y_shifted + zz[i] * zz[i];
 
