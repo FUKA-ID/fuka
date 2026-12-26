@@ -52,7 +52,7 @@ Contents
 ## 2. The Newton iteration
 
 Kadath discretizes the system by a multi-domain spectral method and solves it with Newton-Raphson
-[Grandclement 2010, arXiv:0909.1228, Sec. 5.1]:
+[Grandclément 2010, arXiv:0909.1228, Sec. 5.1]:
 
     J(u_k) X_k = F(u_k),      u_{k+1} = u_k - X_k      (arXiv:0909.1228 eq. (20) and the text after it; J as in eq. (19))
 
@@ -64,7 +64,7 @@ Kadath discretizes the system by a multi-domain spectral method and solves it wi
    evaluates the residual itself; a NaN/Inf residual throws `std::runtime_error` on every rank, a difference between
    ranks above round-off stops the run.
 3. `error = max(abs_errs)`, reduced with `MPI_MAX` over all ranks, so every rank takes the same convergence decision.
-   Rank 0 prints `Error init = <error>, Eq: <equation> Dom: <d> Bounday: <b>` for the largest residual.
+   Rank 0 prints `Error init = <error>, Eq: <equation> Dom: <d> Boundary: <b>` for the largest residual.
 4. If `error < precision` the step returns `true` (converged).
 5. Otherwise `X = linear_solvers::newton_update(*this, second, solver)` (sections 4-7) returns the full update on
    every rank; `xx_to_vars_variable_domains` and `xx_to_vars` apply `u <- u - X` to the shape of the variable
@@ -118,13 +118,12 @@ Newton-Krylov, section 7). Columns are independent, so Kadath distributes them o
 
       |J_ij| <= tau * max_k |J_ik|   and   |J_ij| <= tau * max_k |J_kj|              (derived, see below)
 
-  with `tau = JACOBIAN_NOISE = 1e-14` for every sparse Jacobian (the dense path keeps all entries) (`tau = 1e-13` for a Newton-Krylov preconditioner,
-  section 7.4). Derivation: an entry that is below `tau` relative to both the largest entry of its row (its equation)
-  and of its column (its unknown) changes neither `J x` in that equation nor the influence of that unknown by more
-  than `tau` relative to the dominant terms; it only adds fill-in. Tolerances `1e-16 ... 1e-13` left the Newton
-  history and the solution unchanged on a BH test case (same Newton history to 6 digits, `.info` within 1e-13); the
-  CI cases were then rerun with 1e-14. The log prints the number and share of dropped
-  entries.
+  with `tau = JACOBIAN_NOISE = 1e-14` for the exact sparse steps and `tau = 1e-13` for a Newton-Krylov preconditioner
+  (section 7.4). The dense path keeps all entries. Derivation: an entry that is below `tau` relative to both the
+  largest entry of its row (its equation) and of its column (its unknown) changes neither `J x` in that equation nor
+  the influence of that unknown by more than `tau` relative to the dominant terms; it only adds fill-in. Tolerances
+  `1e-16 ... 1e-13` left the Newton history (to 6 digits) and the solution (`.info` within 1e-13) unchanged on a BH
+  test case; the CI cases were then rerun with 1e-14. The log prints the number and share of dropped entries.
 
 ### 3.3 Shortcuts of the assembly
 
@@ -192,23 +191,24 @@ column permutation (6.2), analysis (6.3), memory decision (6.4), factorization a
 | Parameter | Value | Reason |
 |---|---|---|
 | `SYM`, `PAR` | 0 (unsymmetric), 1 (host works) | Kadath Jacobians are unsymmetric (matching rows). |
-| `ICNTL(5)`, `ICNTL(18)` | 0, 3 (distributed assembled, default) or 0 (centralized) | UG §5.4.2. Distributed input avoids gathering `J` on rank 0 (6.2). |
+| `ICNTL(5)`, `ICNTL(18)` | `ICNTL(5)`: 0 (assembled); `ICNTL(18)`: 3 (distributed, default) or 0 (centralized) | UG §5.4.2. Distributed input avoids gathering `J` on rank 0 (6.2). |
 | `ICNTL(6)` | 7 (centralized only); 1 in the structural retry | UG §6.1: `ICNTL(6)` is treated as 0 for distributed input, hence the wrapper's permutation (6.2). |
 | `ICNTL(7)` | 5 (METIS), 2 (AMF) after `INFOG(1) = -51` | Sequential ordering [Karypis & Kumar 1998]; AMF has no 2^31 graph limit (UG §8, error -51). |
-| `ICNTL(28)`, `ICNTL(29)` | 1 (sequential analysis); parallel analysis (`ICNTL(28)=2`, PT-Scotch) exists as `Mumps_options::parallel_analysis` but is off | Parallel analysis failed above 2^31 graph entries with MUMPS 5.8.1 and 5.9.2 and ParMETIS 4.0.3 can abort with SIGFPE on FUKA Jacobians (`test_ordering_large`) (when enabled, only for `n >= 20000` (`parallel_analysis_min_n`) and graphs below 2^31 entries). |
+| `ICNTL(28)`, `ICNTL(29)` | 1 (sequential analysis); parallel analysis (`ICNTL(28)=2`, PT-Scotch) exists as `Mumps_options::parallel_analysis` but is off | Parallel analysis failed above 2^31 graph entries with MUMPS 5.8.1 and 5.9.2 (`test_ordering_large`), and ParMETIS 4.0.3 can abort with SIGFPE on FUKA Jacobians. When enabled, it is used only for `n >= 20000` (`parallel_analysis_min_n`) and graphs below 2^31 entries. |
 | `ICNTL(8)` | 0 for centralized input, 77 for distributed input | Centralized input with matching-based scaling (`ICNTL(6)=5/7` with `ICNTL(8)=77`) returned solutions with residuals 1e-2 ... 1 while reporting success on FUKA Jacobians (5 replayed matrices x 9 option sets); without scaling they solved to round-off at the same fill-in. Distributed input has no MUMPS matching and is more accurate with 77. With analysis by blocks MUMPS applies no scaling (UG §6.1, `ICNTL(8)`). |
 | `ICNTL(15)` | 1 with `BLKPTR` (analysis by blocks, default with distributed input) | UG §5.7; section 6.3. |
 | `CNTL(1)` | 0.1 | Relative pivoting threshold (UG §6.2; default 0.01 for unsymmetric matrices). On the `test_mumps_wrapper` matrix 0.01 left a relative residual of 2e-11 from pivot growth, 0.1 gave 6e-16. |
 | `ICNTL(10)` | 3 in `solve`, 0 in `solve_factored` | Up to 3 steps of iterative refinement with a stopping criterion (UG §5.8): a safeguard for Jacobians with many delayed pivots. `JOB=3` with old factors (preconditioner) does no refinement. |
-| `ICNTL(14)`, `ICNTL(23)` | `ICNTL(14)`: 30 %, set before the analysis, doubled per workspace retry; `ICNTL(23)`: explicit per-rank budget | Section 6.4. ICNTL(14) is set before `JOB=1` so that the analysis estimates that size `ICNTL(23)` assume the relaxation of the factorization (UG §6.1, `ICNTL(23)`). |
+| `ICNTL(14)`, `ICNTL(23)` | `ICNTL(14)`: 30 %, set before the analysis, doubled per workspace retry; `ICNTL(23)`: explicit per-rank budget | Section 6.4. `ICNTL(23)` is sized from the estimates of the analysis, which are valid only if `ICNTL(14)` does not change after it (UG §6.1, `ICNTL(23)`); `ICNTL(14)` is therefore set before `JOB=1`. |
 | `ICNTL(22)` | 0 or 1 (out-of-core), decided per solve | Section 6.4. |
 | `ICNTL(16)` | 1 | One OpenMP thread per MPI rank (run with `OMP_NUM_THREADS=1`). |
 | `ICNTL(20)`, `ICNTL(21)` | 0, 0 | Dense right-hand side and solution centralized on rank 0, then broadcast. |
 | `OOC_TMPDIR`, `OOC_PREFIX` | `KADATH_MUMPS_OOC_DIR`, else `$TMPDIR`, else `/tmp`; `kadath_mumps` | UG §6.1 `ICNTL(22)`. |
 
 Block low-rank factors (`ICNTL(35)`) [Amestoy et al. 2015; Amestoy et al. 2019] are not used: on the BBH res 11
-and BHNS README second-run Jacobians they left rank 0's peak unchanged or higher (BBH 11.8 vs 10.7 GB, same-session baseline) and made the
-runs slower (BBH 14:23 vs 12:01, BHNS 29:28 vs 24:14), section 13.6.
+and BHNS README second-run Jacobians they left rank 0's peak unchanged or higher (BBH 11.8 GB, against 10.7 GB
+without them in the same test series) and made the runs slower (BBH 14:23 vs 12:01, BHNS 29:28 vs 24:14), section
+13.6.
 
 ### 6.2 Distributed input and the wrapper's column permutation
 
@@ -239,8 +239,9 @@ factors and many delayed pivots. FUKA therefore computes the permutation itself 
 3. **Growth.** If the sample holds no perfect matching, rank 0 broadcasts the columns its failed searches reached
    (only their unsampled entries can complete the matching; rows reached by a failed search are closed for later
    searches, which keeps many failed searches linear in cost). Those columns send their 4 next-largest entries
-   (`matching_growth = 4`), doubled every round, for at most 16 rounds; without growth (`matching_growth = 0`,
-   reachable only from code and tests; `do_newton` sets 4) they send all entries, for at most 8 rounds and 25 % of the matrix (the cap is not applied below 1e7 entries).
+   (`matching_growth = 4`), doubled every round, for at most 16 rounds. Without growth (`matching_growth = 0`,
+   reachable only from code and tests; `do_newton` sets 4) they send all their entries, for at most 8 rounds and 25 %
+   of the matrix (this cap is not applied below 1e7 entries).
 4. **Warm start.** Each round restarts from the previous round's matching and potentials. New entries with negative
    reduced cost unmatch their row and lower its potential, so the result is the same optimum (on the sample) as a
    cold start (`test_weighted_matching`).
@@ -297,11 +298,11 @@ FUKA takes the blocks from the structure of the system, not from the assembled p
 - Blocks are used only with distributed input. MUMPS applies no scaling with blocks (UG §6.1, `ICNTL(8)`), so the
   first retry of a failed attempt is the same input without blocks (6.7).
 
-The cap of 8 rows is the measured trade-off (BBH second-run stage, 80 ranks, MUMPS 5.9.2, block-size sweep run): blocks of 8 rows gave
-4.80e8 factor entries (no blocks: 4.78e8), 16 rows 5.9e8, 32 rows 7.7e8, whole runs 1.6e9; with 8 rows rank 0's peak
-fell from 8.8 to 1.8 GB and the analysis from 36 to 0.36 s. A two-step variant (the block analysis only for the
-pivot order, then a second analysis of the true pattern with that order) did not reduce the fill of large blocks
-(the fill comes from the order) and was removed. Results for all CI cases: section 13.4.
+The cap of 8 rows is a measured trade-off (sweep of the block size on a stage of the BBH second run, 80 ranks, MUMPS
+5.9.2): blocks of 8 rows gave 4.80e8 factor entries (no blocks: 4.78e8), 16 rows 5.9e8, 32 rows 7.7e8, whole runs
+1.6e9; with 8 rows rank 0's peak fell from 8.8 to 1.8 GB and the analysis from 36 to 0.36 s. A two-step variant (the
+block analysis only for the pivot order, then a second analysis of the true pattern with that order) did not reduce
+the fill of large blocks (the fill comes from the order) and was removed. Results for all CI cases: section 13.4.
 
 > **Not found in prior work (N1).** Blocks for MUMPS's analysis by blocks taken from the structure of the PDE system
 > (rows of one residual component in one domain, at most 8 rows), which need not have identical patterns, used to cut
@@ -334,12 +335,13 @@ After the analysis (`JOB=1`) every decision uses global or reduced values, so al
 
   Derivation: UG §6.1 gives `INFOG(16)` / `INFOG(26)` (largest per-rank estimate) as the lower bound of `ICNTL(23)`
   (UG's bound assumes `ICNTL(14)` unchanged since the analysis, which holds for the first factorization: the 30 % are
-  set before the analysis; a workspace retry doubles `ICNTL(14)` together with the budget).
-  A rank with a tiny own estimate can receive delayed pivots during factorization; a percentage relaxation
-  (`ICNTL(14)`) of a tiny estimate stays too small (`INFOG(1) = -9` on a binary Jacobian at any `ICNTL(14)`), a budget
-  from the largest estimate does not. The 25 % + 64 MB margin is capped at 80 % of the free memory per rank, never
-  below the estimate. A workspace error (`INFOG(1)` = -8, -9, -17, -19, -20) doubles budget and `ICNTL(14)` up to 3
-  times; with `auto`, a workspace error at the cap switches once to out of core with a fresh set of retries.
+  set before the analysis; a workspace retry doubles `ICNTL(14)` together with the budget). A rank with a tiny own
+  estimate can receive delayed pivots during factorization; a percentage relaxation (`ICNTL(14)`) of a tiny estimate
+  stays too small (`INFOG(1) = -9` on a binary Jacobian at any `ICNTL(14)`), a budget from the largest estimate does
+  not. The 25 % + 64 MB margin is capped at 80 % of the free memory per rank, never below the estimate. A workspace
+  error (`INFOG(1)` = -8, -9, -17, -19, -20) doubles `ICNTL(14)` and the budget (up to 80 % of the free memory per
+  rank), at most 3 times; with `auto`, a workspace error at the cap switches once to out of core with a fresh set of
+  retries.
 - **Record.** Each analysis with a known free memory updates `last_mumps_memory()` (`need_mb`, `usable_mb`, `count`)
   with the need that decides `INSUFFICIENT_MEMORY` (out of core when allowed). The adaptive refinement predicts the
   memory of its next pass from it (see the sister document).
@@ -352,8 +354,7 @@ memory, and every solve (each GMRES iteration) reads the factors back. On nodes 
 
 Every solution of `solve` is checked with the entries as given (every rank multiplies its own, one `MPI_Allreduce`):
 
-    max_i |(A x - b)_i| / max_i |b_i|  <=  residual_tolerance = 1e-10
-                          (design choice of this implementation; derived, section 6.5)
+    max_i |(A x - b)_i| / max_i |b_i|  <=  residual_tolerance = 1e-10       (design choice of this implementation)
 
 A worse solution is rejected with `INACCURATE_SOLUTION` (-1000), and the factors are not kept. This catches
 factorizations that report success but are wrong (the scaling case of 6.1). For Newton-Krylov preconditioners the
@@ -392,8 +393,8 @@ entries.
 - METIS and ParMETIS (and optionally Scotch/PT-Scotch) with 64-bit indices: MUMPS orders the graph of `A + A^T`, and
   32-bit orderings stop with `INFOG(1) = -51` above `2^31 - 1` graph entries (about 1.5e9 Jacobian non-zeros). MUMPS
   itself keeps 32-bit default integers. `test_ordering_int64` checks the widths MUMPS reports. Cost of 64-bit METIS:
-  rank 0 needs about 7.5 bytes more per graph entry in the analysis (10 -> 25 GB on a 2.0e9-entry graph from a research configuration outside the CI set) and ordering
-  takes about 35 % longer.
+  rank 0 needs about 7.5 bytes more per graph entry in the analysis (10 -> 25 GB on the 2.0e9-entry graph of a binary
+  larger than the CI cases), and the ordering takes about 35 % longer.
 - With MUMPS the build uses MKL's `gnu_thread` layer (a threaded MUMPS pulls it in; MKL allows one threading layer per
   process); run with `OMP_NUM_THREADS=1`. Installation: `installation.md`.
 
@@ -406,7 +407,7 @@ MUMPS-preconditioned Newton-Krylov of Celephais, a Kadath-based initial-data cod
 refresh step `k_f` the sparse Jacobian `J_{k_f}` is assembled and factored by MUMPS; between refreshes GMRES
 [Saad & Schultz 1986] solves the right-preconditioned system with the current Jacobian applied matrix-free:
 
-    dx_k = M_{k_f}^{-1} y_k,      J_k M_{k_f}^{-1} y_k = F_k                     (arXiv:2608.07653 eq. (45))
+    dx_k = M_{k_f}^{-1} y_k,      J_k M_{k_f}^{-1} y_k = F_k                     (arXiv:2608.07653v2 eq. (47))
 
 `J_k v` is `do_JX(v)` at the current state, so every Newton step solves the current Newton equation; the stored
 factors only change the Krylov convergence rate. Keeping a "stale" Jacobian in the preconditioner while applying the
@@ -436,7 +437,7 @@ with a 140 Msun black hole and a 1.4 Msun star.
 GMRES stops when the scaled residual satisfies the inexact-Newton condition [Dembo, Eisenstat & Steihaug 1982,
 eq. (1.3)]
 
-    || D F_k - D J_k dx ||_2 <= eta_k || D F_k ||_2,      at most m = 48 iterations     (arXiv:2608.07653 eq. (46))
+    || D F_k - D J_k dx ||_2 <= eta_k || D F_k ||_2,      at most m = 48 iterations     (arXiv:2608.07653v2 eq. (48))
 
 with the Eisenstat-Walker forcing term, choice 2 [Eisenstat & Walker 1996, eq. (2.6)] and its safeguard
 [ibid., Sec. 2.1], bounded as in Celephais [Kuan 2026, Sec. III C]:
@@ -444,7 +445,7 @@ with the Eisenstat-Walker forcing term, choice 2 [Eisenstat & Walker 1996, eq. (
     eta_k = gamma ( ||D F_k|| / ||D F_{k-1}|| )^alpha,                           (Eisenstat & Walker 1996 eq. (2.6))
     eta_k <- max(eta_k, gamma eta_{k-1}^alpha)  if  gamma eta_{k-1}^alpha > 0.1, (Eisenstat & Walker 1996 Sec. 2.1)
     eta_k <- min(ETA_MAX, max(ETA_MIN, eta_k)),   gamma = 0.9, alpha = 2,  ETA_MIN = 1e-8, ETA_MAX = 1e-3
-                                              (arXiv:2608.07653 Sec. III C, text after eq. (46))
+                                              (arXiv:2608.07653v2 Sec. III C, text after eq. (48))
 
 `gamma = 0.9`, `alpha = 2` is one of the parameter pairs of the Eisenstat-Walker experiments; the safeguard is skipped
 after a refresh (no previous GMRES forcing term). A step refreshes the preconditioner (assembles and factors `J`,
@@ -466,17 +467,15 @@ GMRES without restart before the cap and refreshes the factors periodically or w
 ### 7.4 Preconditioner from a thinned Jacobian
 
 At a refresh the Jacobian is factored without the entries below `PRECONDITIONER_DROP = 1e-13` of both their row and
-column maxima (section 3.2; 40-80 % of the entries in the early stages of a BHNS run, 4-6 % of the largest, final-stage
-Jacobians), and MUMPS's residual
-check is relaxed to `1e-6`. The factors then belong to a slightly perturbed matrix, so the refresh step itself is
-finished by GMRES with the true `J v` to `EXACT_STEP_TOLERANCE = 1e-10` (typically 1-2 iterations). If that fails, the
-step is refactored without dropping (`1e-14`, residual check `1e-10`), whose factors become the preconditioner.
-Approximations are allowed only in the preconditioner; they change the iteration count, not the converged Newton
-step. Larger drop tolerances were measured and rejected: on a binary Jacobian with 1.6e9 non-zeros (a large binary Jacobian from a research configuration outside the CI
-set), `1e-8` dropped
-31 % of the entries and lowered rank 0 by 9 %, but the thinned pattern ordered worse (factors +11 %, other ranks'
-peak +39 %, fullest node 151 -> 157 GB); `1e-10` grew the factors by 50 % and needed out-of-core; `1e-6` stalled GMRES
-(2.6 times the wall time).
+column maxima (section 3.2), and MUMPS's residual check is relaxed to `1e-6`. This drops 40-80 % of the entries in the
+early stages of a BHNS run and 4-6 % in the largest, final-stage Jacobians. The factors then belong to a slightly
+perturbed matrix, so the refresh step itself is finished by GMRES with the true `J v` to `EXACT_STEP_TOLERANCE =
+1e-10` (typically 1-2 iterations). If that fails, the step is refactored without dropping (`1e-14`, residual check
+`1e-10`), whose factors become the preconditioner. Approximations are allowed only in the preconditioner; they change
+the iteration count, not the converged Newton step. Larger drop tolerances were measured and rejected. On a Jacobian
+with 1.6e9 non-zeros, of a binary larger than the CI cases, `1e-8` dropped 31 % of the entries and lowered rank 0 by 9
+%, but the thinned pattern ordered worse (factors +11 %, other ranks' peak +39 %, fullest node 151 -> 157 GB); `1e-10`
+grew the factors by 50 % and needed out-of-core; `1e-6` stalled GMRES (2.6 times the wall time).
 
 ### 7.5 GMRES implementation
 
@@ -496,9 +495,10 @@ throwing.
 
 ## 8. Environment variables and build options
 
-Every run-time setting is read from the environment on rank 0 and broadcast. `KADATH_LINSOLVE` is read at every
+The `KADATH_*` settings are read from the environment on rank 0 and broadcast. `KADATH_LINSOLVE` is read at every
 Newton step, the others at the first sparse step of the process (a failed read throws and is retried at the next
-step). An unknown value throws `std::invalid_argument` on every rank.
+step). An unknown value of a setting with a fixed list of values throws `std::invalid_argument` on every rank; the
+directory `KADATH_MUMPS_OOC_DIR` is not checked.
 
 | Variable | Values (default first) | Meaning |
 |---|---|---|
@@ -534,7 +534,7 @@ The solvers reuse the library's recorded choices, so `MUMPS_ROOT` matters only w
 Rank 0 prints, per step (values elided):
 
 ```
-Error init = <max|F|>, Eq: <equation> Dom: <d> Bounday: <b>
+Error init = <max|F|>, Eq: <equation> Dom: <d> Boundary: <b>
 Newton linear solver: Newton-Krylov (GMRES + MUMPS preconditioner)      | MUMPS (sparse) | ScaLAPACK (dense)
 Newton-Krylov: GMRES <it> iterations, relative residual <r> <= forcing term <eta>, <t> seconds
   -- or, on a refresh --
@@ -579,12 +579,13 @@ residuals differed, they could leave the Newton loop at different iterations and
   largest residual of all ranks (section 2). A NaN/Inf residual throws instead and names likely causes (initial data;
   `fftw_*` symbols from MKL instead of libfftw3).
 - **FFTW.** Kadath plans its transforms with `FFTW_ESTIMATE` (`include/base_fftw.hpp`). `FFTW_MEASURE` "find[s] an
-  optimized plan by actually computing several FFTs and measuring their execution time" [FFTW manual, Planner
-  Flags], so processes can choose different plans; at 25 and 29 angular points the residuals then differed between
-  ranks by up to 7e-11, and the exact-equality check of that time stopped a healthy solve. `FFTW_ESTIMATE` uses "a
-  simple heuristic" [ibid.] instead of timings; the plan then depends only on the transform and the SIMD support FFTW
-  detects, so ranks on nodes of one CPU type compute identical transforms. CI wall times were unchanged (section 13.7). A plan that comes back `NULL`
-  (the `fftw_*` symbols of MKL's FFTW3 wrappers lack these r2r kinds) throws with a message.
+  optimized plan by actually computing several FFTs and measuring their execution time" [FFTW manual, Planner Flags],
+  so processes can choose different plans; at 25 and 29 angular points the residuals then differed between ranks by up
+  to 7e-11, and the exact-equality check of that time stopped a healthy solve. `FFTW_ESTIMATE` uses "a simple
+  heuristic" [ibid.] instead of timings; the plan then depends only on the transform and the SIMD support FFTW
+  detects, so ranks on nodes of one CPU type compute identical transforms. CI wall times were unchanged (section
+  13.7). A plan that comes back `NULL` (the `fftw_*` symbols of MKL's FFTW3 wrappers lack these r2r kinds) throws with
+  a message.
 
 ## 11. Error handling
 
@@ -597,10 +598,10 @@ residuals differed, they could leave the Newton loop at different iterations and
 | Factors fit neither in core nor out of core (or `KADATH_MUMPS_OOC=off` and not in core) | `Insufficient_memory` (derives from `std::runtime_error`) on every rank; a caller with a smaller alternative (the adaptive refinement) catches it |
 | Every configuration of the retry ladder failed | rank 0 prints the last status (`mumps_error_message`) and suggests `KADATH_LINSOLVE=scalapack`; `std::runtime_error` on every rank |
 | MUMPS `INFOG(1)` = -6 / -10 (singular) after every configuration of the ladder | `Jacobian is singular! Stopping. (...)` with `mumps` and `krylov` alike, then `std::runtime_error` on every rank as above |
-| Dense `pdgesv_` failure, more equations than unknowns | legacy abort |
+| Dense `pdgesv_` failure; number of equations different from the number of unknowns | message and abort |
 
-MUMPS error codes are translated by `mumps_error_message` (-5/-13 allocation, -6 structurally singular, -8/-9/-17/-19/-20
-workspace, -10 numerically singular, -51 graph too large for 32-bit orderings; FUKA's own -1000
+MUMPS error codes are translated by `mumps_error_message` (-5/-13 allocation, -6 structurally singular,
+-8/-9/-17/-19/-20 workspace, -10 numerically singular, -51 graph too large for 32-bit orderings; FUKA's own -1000
 `INACCURATE_SOLUTION`, -1001 `NO_MATCHING`, -1002 `INSUFFICIENT_MEMORY`). Diagnostics are printed before throwing.
 
 ## 12. Tests
@@ -619,10 +620,10 @@ workspace, -10 numerically singular, -51 graph too large for 32-bit orderings; F
 | `test_rank0_memory` | 8-32, separately | rank 0's peak vs the other ranks on a synthetic FUKA-shaped Jacobian, with and without blocks |
 
 The suite passed (all tests, 1/2/4 ranks) with the builds used for the CI reruns of section 13. On the synthetic
-Jacobian of `test_rank0_memory` (1.2e5 unknowns, 4.65e8 entries) the sequential analysis needed 7.2 GB on rank 0
-(14.4 bytes per entry, 2.5 times the other ranks) without blocks and 3.0 GB (4.8 bytes per entry) with 118 pattern
-blocks, analysis 12 s -> 0.8 s, identical factors. Solver-level validation: the FUKA CI cases (`.hpc_ci_runs`), with
-every `.info` value compared to the reference within `|new - ref| <= 1e-8 |ref| + 1e-10`.
+Jacobian of `test_rank0_memory` (1.2e5 unknowns, 4.65e8 entries) rank 0 peaked at 7.2 GB without blocks, 2.5 times the
+other ranks, and at 3.0 GB with 118 pattern blocks. During the solve its memory grew by 14.4 and 4.8 bytes per entry.
+The analysis took 12 s and 0.8 s, and the factors were identical. Solver-level validation: the FUKA CI cases
+(`.hpc_ci_runs`), with every `.info` value compared to the reference within `|new - ref| <= 1e-8 |ref| + 1e-10`.
 
 ## 13. Measured memory and time
 
@@ -673,7 +674,7 @@ Stress cases (Krylov vs MUMPS, 80 ranks unless noted): BBH res 11 8:31 / 69 GB v
 |---|---|---|---|---|
 | BBH res 11 | | 80 | 12:01 -> 10:57 | 10.5 -> 6.5 GB (-38 %) |
 | BHNS README second run (res 11) | 3.1e8 | 80 | 24:14 -> 22:08 | 18.2 -> 11.2 GB (-38 %) |
-| binary Jacobian, 1.6e9 non-zeros | 1.6e9 | 80 | 1:11 h -> 0:59 h | 81 -> 54 GB (-34 %) |
+| binary larger than the CI cases | 1.6e9 | 80 | 1:11 h -> 0:59 h | 81 -> 54 GB (-34 %) |
 
 Same solutions within the Newton tolerance; the other ranks needed 1-1.3 GB. Growth 4 gathered 8-10 % of the BBH
 res 11 entries in 6 rounds (88 % with full growth of the stuck columns) and took 51 s instead of 366 s. Matching hint
@@ -739,8 +740,8 @@ claimed as new. The decisions listed in section 15 concern how the direct solver
 
 ## 15. Decisions not found in prior work
 
-Searches (arXiv, web, MUMPS/HSL documentation; queries and candidates in the project's search log) found no
-precedent for the following combinations (their ingredients have precedents, named in the table). Each is stated as "we did not find this in" the closest works found.
+Searches of arXiv, the web and the MUMPS and HSL documentation found no precedent for the following combinations.
+Their ingredients have precedents, which the table names together with the closest works we found.
 
 | | Decision | Closest prior work | What differs |
 |---|---|---|---|
@@ -786,7 +787,7 @@ thinned preconditioner with an exact first step, and the rank-consistency check.
   1404-1411 (1995), doi:10.1137/0916081.
 - [Ashcraft & Grimes 1989] C. Ashcraft, R. Grimes, "The influence of relaxed supernode partitions on the
   multifrontal method", ACM Trans. Math. Softw. 15(4), 291-309 (1989), doi:10.1145/76909.76910.
-- [Azad et al. 2020] A. Azad, A. Buluc, X. S. Li, X. Wang, J. Langguth, "A distributed-memory algorithm for computing
+- [Azad et al. 2020] A. Azad, A. Buluç, X. S. Li, X. Wang, J. Langguth, "A distributed-memory algorithm for computing
   a heavy-weight perfect matching on bipartite graphs", SIAM J. Sci. Comput. 42(4), C143-C168 (2020),
   arXiv:1801.09809, doi:10.1137/18M1189348.
 - [Derigs & Metz 1986] U. Derigs, A. Metz, "An in-core/out-of-core method for solving large scale assignment
@@ -799,9 +800,9 @@ thinned preconditioner with an exact first step, and the rank-consistency check.
 - [Eisenstat & Walker 1996] S. C. Eisenstat, H. F. Walker, "Choosing the forcing terms in an inexact Newton method",
   SIAM J. Sci. Comput. 17(1), 16-32 (1996), doi:10.1137/0917003.
 - [FFTW manual] FFTW 3 documentation, "Planner Flags", https://www.fftw.org/fftw3_doc/Planner-Flags.html.
-- [Grandclement 2010] P. Grandclement, "Kadath: a spectral solver for theoretical physics", J. Comput. Phys. 229,
+- [Grandclément 2010] P. Grandclément, "Kadath: a spectral solver for theoretical physics", J. Comput. Phys. 229,
   3334-3357 (2010), arXiv:0909.1228, doi:10.1016/j.jcp.2010.01.005.
-- [Gourgoulhon et al. 2001] E. Gourgoulhon, P. Grandclement, K. Taniguchi, J.-A. Marck, S. Bonazzola,
+- [Gourgoulhon et al. 2001] E. Gourgoulhon, P. Grandclément, K. Taniguchi, J.-A. Marck, S. Bonazzola,
   "Quasiequilibrium sequences of synchronized and irrotational binary neutron stars in general relativity. I.",
   Phys. Rev. D 63, 064029 (2001), arXiv:gr-qc/0007028.
 - [Hogg & Scott 2015] J. Hogg, J. Scott, "On the use of suboptimal matchings for scaling and ordering sparse
@@ -810,8 +811,8 @@ thinned preconditioner with an exact first step, and the rank-consistency check.
   graphs", SIAM J. Sci. Comput. 20(1), 359-392 (1998), doi:10.1137/S1064827595287997.
 - [Knoll & Keyes 2004] D. A. Knoll, D. E. Keyes, "Jacobian-free Newton-Krylov methods: a survey of approaches and
   applications", J. Comput. Phys. 193(2), 357-397 (2004), doi:10.1016/j.jcp.2003.08.010.
-- [Kuan 2026] H.-J. Kuan, "Celephaïs: efficient spectral initial data code for precessing compact binaries",
-  arXiv:2608.07653.
+- [Kuan 2026] H.-J. Kuan, "Celephais: efficient spectral initial data code for precessing compact binaries",
+  arXiv:2608.07653v2.
 - [Li & Demmel 2003] X. S. Li, J. W. Demmel, "SuperLU_DIST: a scalable distributed-memory sparse direct solver for
   unsymmetric linear systems", ACM Trans. Math. Softw. 29(2), 110-140 (2003), doi:10.1145/779359.779361; option
   `SamePattern_SameRowPerm` in the `pdgssvx` documentation.
@@ -820,7 +821,7 @@ thinned preconditioner with an exact first step, and the rank-consistency check.
 - [MUMPS-UG] MUMPS 5.9.2 Users' guide (MUltifrontal Massively Parallel Solver), https://mumps-solver.org.
 - [Ost et al. 2021] L. Ost, C. Schulz, D. Strash, "Engineering data reduction for nested dissection",
   arXiv:2004.11315.
-- [Papenfort et al. 2021] L. J. Papenfort, S. D. Tootle, P. Grandclement, E. R. Most, L. Rezzolla, "New public code
+- [Papenfort et al. 2021] L. J. Papenfort, S. D. Tootle, P. Grandclément, E. R. Most, L. Rezzolla, "New public code
   for initial data of unequal-mass, spinning compact-object binaries", Phys. Rev. D 104, 024057 (2021),
   arXiv:2103.09911.
 - [Pfeiffer et al. 2003] H. P. Pfeiffer, L. E. Kidder, M. A. Scheel, S. A. Teukolsky, "A multidomain spectral method
@@ -836,7 +837,7 @@ thinned preconditioner with an exact first step, and the rank-consistency check.
 - [ScaLAPACK] L. S. Blackford et al., ScaLAPACK Users' Guide, SIAM (1997), https://netlib.org/scalapack/slug/.
 - [Tichy 2009] W. Tichy, "A new numerical method to construct binary neutron star initial data", Class. Quantum
   Grav. 26, 175018 (2009), arXiv:0908.0620.
-- [Tichy et al. 2019] W. Tichy, A. Rashti, T. Dietrich, R. Dudi, B. Brugmann, "Constructing binary neutron star
+- [Tichy et al. 2019] W. Tichy, A. Rashti, T. Dietrich, R. Dudi, B. Brügmann, "Constructing binary neutron star
   initial data with high spins, high compactness, and high mass ratios", Phys. Rev. D 100, 124046 (2019),
   arXiv:1910.09690.
 - [Tunnell et al. 2026] M. A. Tunnell, O. Selvitopi, X. S. Li, "Dual-Slack Frontier Matching: parallel approximate

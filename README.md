@@ -36,8 +36,9 @@ have new names. Read the upgrade list in the [release notes](RELEASE_NOTES.MD) b
    estimate before the first binary solve. See the Refinement section of the
    [FUKA README](codes/FUKA/README.md).
 3. Every code uses the solvers in `include/FUKA_Solvers`; the legacy solvers in `include/Solvers` are removed.
-4. Converged solutions are named `...s<nshells>.r<res>` (isolated objects) and `...q<q>.r<res>` (binaries); solutions
-   of v2.x are not found by name and are solved again once.
+4. Converged solutions are named `...s<nshells>.r<res>` (isolated objects) and `...q<q>.r<res>` (binaries;
+   `...q<q>.o<ecc_omega>.a<adot>.r<res>` after the eccentricity reduction, which is always solved); solutions of v2.x are
+   not found by name and are solved again once.
 5. Errors end a code with one `Error: ...` line and `EXIT_FAILURE` on every rank.
 6. A star above 0.99 of the maximum TOV mass is set up below that mass and raised to its target in the last stage;
    its final resolution is at least 11.
@@ -146,13 +147,13 @@ stages, and key variables - see [include/Configurator](https://github.com/FUKA-I
 5.  Addition of exporters for all the previously mentioned ID types - see [src/Utilities/Exporters](https://github.com/FUKA-ID/fuka/tree/fuka/src/Utilities/Exporters)
 
 **Note: as of summer 2021, the FUKA solvers are based on the deprecated branch of Kadath.  Given the optimizations and changes made
-within the FUKA branch conflict with those implimented in the `master` branch (previously the `optimized` branch), a considerable
+within the FUKA branch conflict with those implemented in the `master` branch (previously the `optimized` branch), a considerable
 level of effort is required to merge FUKA with the new `master` branch as well as test to see which optimizations provide better results.
 Currently, there is no timeline for when this will be done.**
 
 # 3. Public Thorns for use with the Einstein Toolkit
 
-The following workspace includes the FUKA ID respository (including versioned branches)
+The following workspace includes the FUKA ID repository (including versioned branches)
 as well as available thorns for use with the Einstein Toolkit in order to import FUKA ID:
 https://github.com/FUKA-ID
 

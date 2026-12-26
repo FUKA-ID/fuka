@@ -72,7 +72,7 @@ CFMS_NS_ISO_Exporter& CFMS_NS_ISO_Exporter::operator=(
 
 void CFMS_NS_ISO_Exporter::initialize_eos() {
     using namespace Kadath::FUKA_EOS;
-    EOS_initialize::init(*bconfig);
+    initialize_EOS(*bconfig);
     eos_file = (*bconfig).template eos<std::string>(
         Kadath::FUKA_Config::EOS_PARAMS::EOSFILE);
     eos_type = (*bconfig).template eos<std::string>(

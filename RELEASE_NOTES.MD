@@ -104,15 +104,17 @@ part of this release.)
    `#if defined(FUKA_VERSION_MAJOR) && FUKA_VERSION_MAJOR >= 3`; undefined means an older release. The `metadata`
    of new solutions records `fuka_version v3.0.0`.
 10. **Converged file names.** Isolated solutions end in `.s<nshells>.r<res>` and binaries in `.q<q>.r<res>`,
-    e.g.
+    solutions of the eccentricity reduction in `.q<q>.o<ecc_omega>.a<adot>.r<res>`, e.g.
     * `NS_TOTAL_BC.togashi.madm.1.4.chi.0.0.09` -> `NS_UNIFORM_ROT.togashi.madm.1.4.chi.0.s0.r09` (the uniformly
       rotating NS stage is named `UNIFORM_ROT`)
     * `BH_TOTAL_BC.0.5.0.0.09` -> `BH_TOTAL_BC.0.5.0.s0.r09`
-    * `BBH_ECC_RED.10.0.0.1.q1.0.0.09` -> `BBH_ECC_RED.10.0.0.1.q1.r09`
+    * `BBH_ECC_RED.10.0.0.1.q1.0.0.09` ->
+      `BBH_ECC_RED.10.0.0.1.q1.o<ecc_omega>.a<adot>.r09`
 
     Solutions of v2.x (including cached companion solutions in `COs/`) are not found by name and are solved again
-    once; a binary solution whose companions have other shell counts is not reused. BNS names use the config's ADM
-    masses for `Mtot` and `q`. The BH linear boost writes `BH_LINBOOST_<velx>_<vely>...`.
+    once; a binary solution whose companions have other shell counts is not reused. The stage `ecc_red`
+    is always solved, with the `adot` and `ecc_omega` of the run's config, also when an earlier stage is reused. BNS
+    names use the config's ADM masses for `Mtot` and `q`. The BH linear boost writes `BH_LINBOOST_<velx>_<vely>...`.
 11. **Stage keys and controls:**
     * NS: the stage `total_bc` is now `uniform_rotation` (the old key is still read).
     * BH: new stage `linboost`.
@@ -135,7 +137,8 @@ part of this release.)
 
 ### New Features
 * **Adaptive refinement** (`refine on` in `sequence_controls`; BH, NS, NS_DIFFROT, BBH, BNS, BNS_headon, BHNS). The
-  converged solution of the last stage is refined from its own spectral tails and sampled Hamiltonian and momentum
+  converged solution is refined (in a binary with a star, the last stage that solves hydrostatic equilibrium, before
+  eccentricity reduction) from its own spectral tails and sampled Hamiltonian and momentum
   constraints, domain by domain (higher orders, split shells, added outer shells). Each pass is solved again and kept
   only if the constraints improve; it stops when nothing improves, or at a pass that does not fit in memory (the last
   accepted solution is written; `refine_memory_retry 1` retries such a pass with fewer steps instead). Binary runs refine their isolated companions first,
@@ -239,10 +242,14 @@ part of this release.)
     * Stars below 0.99 `M_TOV`, and stars requested with a resolution step to 11 or more, are unchanged.
     * NS_isotropic uses the same setup at 0.99 `M_TOV`.
 * **Binaries.**
-    * One resolution-stepping rule for BBH, BNS and BHNS: the resolution is stepped up after each enabled stepping
-      stage (BNS `total` / `headon`, BHNS `total_bc`, BBH its last stage), or after the last enabled stage if none
-      is enabled. BHNS with only `ecc_red`: ECC_RED now carries the step. BNS without `total` / `headon`: the last
-      enabled stage now steps (before, the step was skipped silently). Unchanged for the standard stage sets.
+    * One resolution-stepping rule for BBH, BNS and BHNS: the resolution is stepped up, and refined with `refine on`,
+      after the stages that solve hydrostatic equilibrium (BNS `total` / `headon`, BHNS `total_bc`; BBH its last
+      stage). The later stages (BNS `total_bc`, `ecc_red`; BHNS `ecc_red`) only rescale the matter and are solved on
+      that final grid. Without such a stage a BNS or BHNS run stops with an error if the resolution has steps left,
+      and skips the refinement with a warning (before, the last enabled stage stepped, or the step was skipped
+      silently). Other stages, e.g. `ecc_red`, are never refined, even when they are the only stage run, and neither
+      is a boosted NS (`binary_boost`). Unchanged for the standard stage sets, except that the refinement now runs
+      before `ecc_red`.
     * BNS and BHNS use the BBH rule for the uniform regrid (`REXT = 2 DIST`, minimal shell width).
     * `refine on` together with a star with `n_inner_shells > 0` (BNS, BHNS) is rejected at start-up with one error
       message (before, it solved every stage and then aborted).

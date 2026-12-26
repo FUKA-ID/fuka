@@ -31,14 +31,18 @@ follow earlier work cite it. Decisions for which we found no precedent are marke
 collected in §13. The searches behind them are summarised there.
 
 **Scope.** Refinement runs on the converged solution of a run's last stage in BH, NS, NS_DIFFROT, BBH, BNS (with BNS
-head-on) and BHNS, when `refine` is on:
+head-on) and BHNS, when `refine` is on. In BNS and BHNS it runs after the last stage that solves hydrostatic
+equilibrium (BNS `total` / `headon`, BHNS `total_bc`), the stage that also carries the resolution steps; the later
+stages (`total_bc`, `ecc_red`) only rescale the matter and are solved on the refined grid.
 
-- every element of a parameter sequence is refined;
-- in a binary run, the isolated companions are refined first.
+- Every element of a parameter sequence is refined.
+- In a binary run, the isolated companions are refined first.
 
-It does not run in two cases:
+It does not run in these cases:
 
 - NS_isotropic;
+- a BNS or BHNS run without a stage that solves hydrostatic equilibrium, e.g. `ecc_red` alone (skipped with a warning);
+- a boosted NS (`binary_boost`): only the stationary star it starts from is refined;
 - a BNS / BHNS star with inner shells (`n_inner_shells > 0`): `refine on` with such a star is rejected at start-up
   with a `Collective_error` (`require_refinable_companions`), before anything is solved (layout §3.4).
 
@@ -49,7 +53,8 @@ It does not run in two cases:
 3. Take a revert snapshot, write the new layout, and solve it again to convergence (§6).
 4. Judge the pass on the sampled constraints of the new solution. Keep or revert it (§6).
 5. Update each group's stall and freeze state (§7).
-6. Stop when no unfrozen group asks for more, after `refine_max_passes`, or on a write failure.
+6. Stop when no unfrozen group asks for more, after `refine_max_passes`, when a pass does not fit in memory (§8), or
+   when a refined layout cannot be written (§7).
 
 ## 1. Constraints
 
@@ -135,17 +140,17 @@ between, it measures the truncation error of the solution.
 **Points per domain** (`make_sample_points`; binaries: `make_binary_sample_points`):
 
 - `refine_samples` (1600) bulk points per domain;
-- one edge set of 1600 / 4 = 400 points within 2 % (`sample_edge_width`) of the radial numerical range next to each
-  boundary (bispheric domains: shells of relative width 2 % around each object and inside the outer sphere). The interfaces carry the
-  matching error;
-- the compactified domain stops at a margin of 1e-3 before infinity;
+- one edge set of 1600 / 4 = 400 points next to each boundary, within 2 % (`sample_edge_width`) of the radial numerical
+  range, because the interfaces carry the matching error. The nucleus has only an outer edge set. For the bispheric
+  domains the edge points lie in shells of relative width 2 % around each object and inside the outer sphere;
+- the points of the compactified domain stop at a margin of 1e-3 before infinity, in its numerical coordinate;
 - bispheric bulk points are drawn from three proposals: uniform in a ball, and log-uniform in radius about each
-  object, so that the small bispheric domains next to a small object are filled too (`bispheric_tries_per_point`
-  1000; a domain short of half its points gets a warning).
+  object, so that the small bispheric domains next to a small object are filled too. At most 1000 proposals per point
+  are drawn (`bispheric_tries_per_point`); a domain with fewer than half its points gets a warning.
 
-**Same points before and after.** The seed is fixed (`sample_seed`, with a stride per domain). Before and after a pass,
-the points are the same physical points. A split domain's points stay where they were and are evaluated in whichever
-half now holds them.
+**Same points before and after.** The seed is fixed (`sample_seed`, with a stride per domain). Before and after a
+pass, the points are the same physical points. A split domain's points stay where they were and are evaluated in
+whichever half now holds them.
 
 **Regions and their norms:**
 
@@ -160,16 +165,16 @@ half now holds them.
   makes the constraints 0 / 0.
 - Non-finite values are counted per region and left out of the norms.
 
-**MPI.** The points are dealt out over the ranks (every `nproc`-th point per rank). The norms are combined with `MPI_Allreduce`, so every rank holds
-the same metrics (§9).
+**MPI.** The points are dealt out over the ranks (every `nproc`-th point per rank). The norms are combined with
+`MPI_Allreduce`, so every rank holds the same metrics (§9).
 
 **Floors (derived).** The norms are compared above `max(residual_floor, residual_relative_floor x largest norm
 before)`:
 
 - `residual_floor = 1e-10`: second derivatives of a degree-`N` Chebyshev expansion amplify round-off by about `N^4`.
   At `N = 25`, `25^4 x 2.2e-16 = 8.6e-11`.
-- `residual_relative_floor = 1e-6`: compactified-domain `Mom` round-off moving from 1e-10 to 2e-10 had reverted an NS
-  case (`rapid`) under a 1e-7 relative floor.
+- `residual_relative_floor = 1e-6`: chosen from a test. With 1e-7, `Mom` round-off in the compactified domain that
+  moved from 1e-10 to 2e-10 was enough to revert a pass of the rapidly rotating NS case `rapid`.
 
 ## 4. Spectral tails: indicators only
 
@@ -185,10 +190,12 @@ The spectra of the refined fields (`refinement_fields`) tell which direction of 
 
 - `field_scales` normalises each field (group) by its largest value over the measured domains. Vector components share
   one scale, so a component that vanishes analytically is not normalised by its own round-off.
-- `accumulate_spectra` keeps the normalised largest `|c_n|` per mode index `n` and direction, over all fields: the
-  envelope.
-- `spectral_tail(env, n)` estimates the largest coefficient a domain would drop at `n` points. Beyond the available
-  modes, it extrapolates the last three modes geometrically.
+- `accumulate_spectra` gives the spectrum of each direction: per mode index `n`, the largest normalised `|c_n|` over
+  all fields.
+- `spectral_tail` estimates from this spectrum the largest coefficient a domain would drop at `n` points. Beyond the
+  available modes, it extrapolates the last three modes geometrically.
+- `spectrum_envelope` is the largest `|c_k|` at or above mode `n`. Only the smoothness measures below use this envelope;
+  the tails use the spectrum itself.
 - The top theta mode is skipped (`theta_skip_top = 1`): it is a null mode of Kadath's discrete angular Laplacian and
   does not decay.
 - Phi uses the amplitude per azimuthal number `m` (`per_m_amplitude`).
@@ -215,13 +222,13 @@ stayed at 1.7e-4. Tails therefore only say where to refine. Whether a pass is ke
   - SpEC power monitors, arXiv:1405.3693 Eqs. (51)-(58);
   - the SpEC elliptic solver, arXiv:1506.01689 Sec. 2.2;
   - bamps, arXiv:2302.00575 Sec. III B 3;
-  - Celephais, arXiv:2608.07653 Sec. IV.1 (top two modes).
-- Choosing between `h` and `p` from the decay of the spectrum follows Mavriplis (decay rate `sigma` of the fit:
-  `sigma < 1` gives h, `sigma > 1` gives p; ICASE Report 92-36 Sec. 2.1) and Houston and Süli (local smoothness from a
-  Legendre expansion; CMAME 194, 229 (2005)).
+  - Celephais, arXiv:2608.07653 Sec. IV A (top two modes).
+- Choosing between `h` and `p` from the decay of the spectrum is known from Mavriplis (decay rate `sigma` of the fit:
+  `sigma < 1` gives h, `sigma > 1` gives p; ICASE Report 92-36 Sec. 2.1) and from Houston and Süli (local smoothness
+  from a Legendre expansion; CMAME 194, 229 (2005)).
 
-FUKA's slope fit `q` serves that purpose. Its use here differs: it only selects the stall thresholds (§7) and caps
-(§5.4), not `h` vs `p`.
+FUKA's slope fit `q` measures the same smoothness but is used differently: it only selects the stall thresholds (§7)
+and caps (§5.4), not `h` vs `p`.
 
 ## 5. Choosing new orders
 
@@ -269,8 +276,8 @@ of the two (arXiv:1405.3693 Sec. 6.1.4). The constraint requests follow that pra
 - **Shell split or raise:** layout §1.6. The cap is `max_shell_resolution` 17 (prior work: arXiv:1405.3693 Sec. 6.2,
   at most 20 radial points per shell). The cost rule is derived in layout §1.5-1.6.
 - **Compactified domain:** a shell `[r, 2r]` is added in front of it (layout §1.6).
-- **A star's interior shell** (nucleus to surface) cannot split. Its radial order is capped at 17, like the star's
-  angular orders.
+- **A star's interior shell** (nucleus to surface) cannot split. Its radial order is capped at `refine_strict_from`
+  (17), like the star's angular orders.
 
   Evidence: in the cases `I6`, `N4`, `H7` and `HO2` this shell reached 25, gaining only 1.2-1.9x per step (algebraic
   convergence of the matter fields at the surface). With the cap, the star-interior constraints end about 2x higher
@@ -298,9 +305,8 @@ Each chain is refined as an isolated chain (`refine_chain`).
 The bispheric block steps once per pass in all three directions, with `N_chi = N_eta`. Its cap is
 `min(max_resolution, max_angular_resolution)`. Constraint requests do not move it (they are logged).
 
-The bispheric block is never split, and `map_domains` requires its geometry (the bispheric region) to be unchanged
-across a regrid; only its orders change. The companions'
-chains may split.
+The bispheric block is never split: only its orders change, and `map_domains` requires its geometry to be the same
+before and after a pass. The companions' chains and the outer chain may split.
 
 ## 6. Solving and judging a pass
 
@@ -329,7 +335,7 @@ below the worst one do not count. The pass is reverted when any of these holds:
 | non-finite | a region has more non-finite constraint values than before | that region |
 | harm | any region's max or rms of any component grew by more than `refine_accept_factor` (2) | that region |
 | value | no norm improved by at least `keep_gain` (1.1) | `no_gain` |
-| trade-off | a norm grew by `g > 1.1` and no norm improved by at least `g^2` (`trade_exponent` 2) | the grown region |
+| trade-off | a norm grew by `g > 1.1` and no norm improved by `g^2` or more (`trade_exponent` 2) | the grown region |
 
 **Why `g^2`.** On a log scale, the rule asks that the best improvement be at least twice the worst growth. A pass that
 buys a 1.4x loss somewhere must buy at least 2x somewhere else. It was introduced after test-matrix cases (`B6`, `B7`,
@@ -345,7 +351,7 @@ elsewhere. Recorded effect:
 >
 > We did not find this in:
 >
-> - Celephais (arXiv:2608.07653 Sec. IV.2), a Kadath-based initial-data code with tail-driven hp refinement, which
+> - Celephais (arXiv:2608.07653 Sec. IV B), a Kadath-based initial-data code with tail-driven hp refinement, which
 >   tests an accepted shell subdivision afterwards on its tail demand (it must drop by 2x, else further subdivision is
 >   closed) but neither measures the constraints nor reverts the step;
 > - the SpEC truncation-error and constraint AMR (arXiv:1405.3693), which combines the two errors but never reverts;
@@ -370,8 +376,8 @@ After the judge, `apply_stall_rules` gives each refined group a gain and decides
 **Gain of a group:**
 
 - A radial group's gain is the drop of its domain's worst sampled rms (best before over after).
-- An angular group's gain is that of its **limiting domain**: the domain with the largest worst relative rms before the
-  pass.
+- An angular group's gain is that of its **limiting domain**: the domain with the largest worst relative rms before
+  the pass.
 
   Evidence for the limiting-domain rule: in the NS case `rapid`, theta went 13 to 17 to 25 because the exterior shell
   gained 2.2x, while the star shell, 10x above it, gained 1.8x.
@@ -382,9 +388,10 @@ After the judge, `apply_stall_rules` gives each refined group a gain and decides
 
 - **Strict:** a group gaining less than `refine_stall_gain` (2) over the best solution so far is frozen. This applies
   from order `refine_strict_from` (17) on, or in a smooth domain. A pass that still gained 1.1 is kept.
-- **Lenient:** a Gibbs-limited group (`q < refine_q_gibbs`) below order 17 fails a pass below `refine_stall_low` (1.5).
-  It is frozen only after two consecutive failures. After the first failure in a reverted pass, the next pass tries the ladder order
-  beyond the failed one (look-ahead), or none if no ladder order fits under the cap.
+- **Lenient:** a Gibbs-limited group (`q < refine_q_gibbs`) below order `refine_strict_from` fails a pass if it gains
+  less than `refine_stall_low` (1.5). It is frozen only after two consecutive failures. After a first failure in a
+  reverted pass, the next pass tries the ladder order beyond the failed one (look-ahead), or none if no ladder order
+  fits under the cap.
 
 **Blame in a reverted pass.** The growth is blamed on the radial group of the grown region, else on its angular group
 if that changed, else on all refined groups. Groups not blamed that gained enough are retried.
@@ -396,7 +403,7 @@ if that changed, else on all refined groups. Groups not blamed that gained enoug
   same groups were retried unchanged for the remaining passes (test-matrix cases `N2_tr`, `H4_tr`, `H8_tr`, `B6_tr`:
   4-5 identical passes with gain 1);
 - the refined solve fails (exception or non-convergence): the groups it changed are frozen and the pass is reverted;
-- memory refuses its step (§8);
+- its step does not fit in memory and `refine_memory_retry` is 1 (§8);
 - its gain was unmeasured (its worst rms at the floor before and after) in a reverted pass. In an accepted pass such a
   group stays open.
 
@@ -404,13 +411,15 @@ if that changed, else on all refined groups. Groups not blamed that gained enoug
 
 - no unfrozen group asks for more;
 - `refine_max_passes` (6) passes are done (default: five ladder steps 9 to 25 plus a split);
+- a pass does not fit in memory, predicted or refused by MUMPS (§8; with `refine_memory_retry 1` it continues with
+  fewer steps instead);
 - writing a refined layout fails.
 
 > **Not found in prior work (N2, continued).** Per-group stopping on the measured constraint gain with two thresholds:
 > a strict one, and a lenient one with a second chance and look-ahead for groups whose spectrum decays algebraically
 > (Gibbs-limited, chosen by the spectral slope); the gain of an angular group is that of its limiting domain.
 >
-> Related work: Celephais (arXiv:2608.07653 Sec. IV.2) closes further shell subdivision when a subdivision does not
+> Related work: Celephais (arXiv:2608.07653 Sec. IV B) closes further shell subdivision when a subdivision does not
 > lower its tail demand by 2x; Liu et al. (arXiv:1701.06920) choose h or p from the realised against the expected
 > error reduction; Mavriplis (ICASE Report 92-36 Sec. 2.1) chooses h or p from the spectral decay rate. We did not
 > find two-threshold freezing on the solution's constraints, or the limiting-domain gain, in these or in:
@@ -423,9 +432,9 @@ if that changed, else on all refined groups. Groups not blamed that gained enoug
 ## 8. Memory
 
 The MUMPS factorization of a refined system can exceed the memory of the job (newton_solvers_theory.md). The
-refinement guards against this in three ways. By default (`refine_memory_retry 0`) a pass that does not fit, predicted
-(1) or refused (2), ends the refinement with the last accepted solution; with `refine_memory_retry 1` the refinement
-continues with fewer steps as described below.
+refinement predicts the need of a pass (1), handles a refusal by MUMPS (2) and prints an estimate before the first
+binary solve (3). By default (`refine_memory_retry 0`), a pass that does not fit ends the refinement with the last
+accepted solution. With `refine_memory_retry 1` the refinement continues with fewer steps, as described below.
 
 1. **Prediction.** Once a refined system has been solved, its MUMPS analysis gives the need `M` (MB, fullest node) at
    dense-block cost `C` (layout §1.5). A planned layout of cost `C'` is predicted to need `M C' / C`. If that exceeds
@@ -443,8 +452,9 @@ continues with fewer steps as described below.
    - fully refined: 12 times that (`refined_binary_cost_growth`: the largest cost growth seen in the binary tests was
      1.5-12x).
 
-   A warning names the factor of memory to request. The solve is attempted anyway. Recorded: `H7_mem` estimated
-   19.7 GB against 14.9 GB needed; `B4_mem` 13.3 GB against 15.4 GB. The margin of 1.5 was added after `B4_mem`.
+   If an estimate exceeds the usable memory, a warning names the factor of memory to request. The solve is attempted
+   anyway. Recorded: `H7_mem` estimated 19.7 GB and needed 14.9 GB; `B4_mem` estimated 13.3 GB and needed 15.4 GB. The
+   margin of 1.5 was added after `B4_mem`, whose estimate was too low.
 
 ## 9. MPI agreement
 
@@ -522,7 +532,7 @@ Every rank must take the same decision, or the collective solves deadlock:
 
 ### 12.1 Files
 
-`<base>` is the converged solution of the last stage, as written without refinement:
+`<base>` is the converged solution of the refined stage, as written without refinement:
 
 - `refinement_log.txt`: every pass with the following:
   - tails;
@@ -570,6 +580,8 @@ default settings.
 | regression | R1-R7 | the CI configs, refinement off, against the previous release |
 | memory safety | S1-S6 | AddressSanitizer build, refinement on / off |
 
+A suffix (`_gc`, `_tr`, `_tr2`, `_mem`) marks a rerun of a case with later refinement rules or for the memory estimate.
+
 **Criteria:**
 
 1. Exit 0 with the last stage's solution written.
@@ -612,8 +624,8 @@ while their constraints were 3e-4 and 8e-4.
   accepted, `Ham` max 4.95e-3 to 2.91e-9, `Mom` max 1.11e-2 to 3.55e-9, 4680 points.
 - **Regression:**
   - R1 BH agrees to 3.7e-14 and R2 NS to 1.0e-10;
-  - R3 NS_DIFFROT agrees to 1.4e-10 (ci2, ci3) and 4e-8 (ci1 companions), except chi / Omega of the nearly non-rotating case, which differ by its
-    run-to-run spread;
+  - R3 NS_DIFFROT agrees to 1.4e-10 (ci2, ci3) and 4e-8 (ci1 companions), except chi / Omega of the nearly
+    non-rotating case, which differ by no more than they do between identical runs;
   - R4 NS_isotropic agrees to 1.8e-9, R5 BBH to 1.2e-10 and R7 BHNS to 4.3e-10;
   - R6 BNS differs, as intended: the previous release swapped the stars of an unequal-mass pair.
 - **Changes driven by the matrix:**
@@ -665,8 +677,8 @@ Not claimed as new:
 - the shell cap and split (SpEC, arXiv:1405.3693 Sec. 6.2);
 - constraint-driven requests (arXiv:1405.3693 Sec. 6.1.4);
 - tail indicators (Mavriplis; arXiv:1405.3693);
-- the setup of stars above 0.99 `M_TOV` below that mass and the minimum resolution 11 (layout §5): engineering choices,
-  derived there, not searched as method claims.
+- the setup of stars above 0.99 `M_TOV` from a star below that mass, and the minimum resolution 11 (layout §5): these
+  are engineering choices, explained there, and we did not search for precedents.
 
 ## 14. Bibliography
 
@@ -697,7 +709,7 @@ Not claimed as new:
   NASA CR-189686 (1992), Sec. 2.1, Eqs. (2)-(3); published in Comput. Methods Appl. Mech. Engrg. 116, 77 (1994),
   doi:10.1016/S0045-7825(94)80010-3.
 - **[Celephais]** H.-J. Kuan, "Celephais: efficient spectral initial data code for precessing compact binaries",
-  arXiv:2608.07653 (2026). Secs. IV.1 (indicators), IV.2 (execution policy).
+  arXiv:2608.07653v2 (2026). Secs. IV A (indicators), IV B (execution policy).
 - **[LCLZ]** H. Liu, T. Cui, W. Leng, L. Zhang, "An hp-adaptive strategy for elliptic problems", arXiv:1701.06920
   (2017).
 - **[HS]** P. Houston, E. Süli, "A note on the design of hp-adaptive finite element methods for elliptic partial

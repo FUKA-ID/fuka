@@ -349,22 +349,6 @@ void lower_resolution_to(res_seq_t const& resolution,
         bconfig.set(indices) = floor;
 }
 
-/**
- * @brief Add the EOS operators eps, press, rho and dHdlnrho to a system.
- *
- * @tparam eos_t EOS type (polytrope or table)
- * @param syst system of equations
- * @param p parameter of the operators (unused by them, but required by
- * add_ope; the system keeps a pointer, so it must outlive the system)
- */
-template <class eos_t>
-inline void set_eos_ope(System_of_eqs& syst, Param& p) {
-    syst.add_ope("eps", &EOS<eos_t, EPSILON>::action, &p);
-    syst.add_ope("press", &EOS<eos_t, PRESSURE>::action, &p);
-    syst.add_ope("rho", &EOS<eos_t, DENSITY>::action, &p);
-    syst.add_ope("dHdlnrho", &EOS<eos_t, DHDRHO>::action, &p);
-}
-
 /// Rest-mass density and pressure of a specific enthalpy h
 /// (refinement::Constraint_matter::eos).
 using eos_function_t = void (*)(double h, double& rho, double& press);
@@ -395,25 +379,12 @@ void eos_density_pressure(double const h, double& rho, double& press) {
  * @throws Collective_error for an unknown EOS type or an invalid EOS file
  */
 template <class config_t, typename... idx_t>
-inline void init_eos(config_t& bconfig, idx_t... BCOidx) {
+inline void initialize_EOS(config_t& bconfig, idx_t... BCOidx) {
     try {
         ::Kadath::FUKA_EOS::EOS_initialize::init(bconfig, BCOidx...);
     } catch (std::exception const& e) {
         throw Collective_error(e.what());
     }
-}
-
-/**
- * @brief Initialize the EOS of a solver's config (FUKA_EOS::EOS_initialize).
- *
- * @tparam solver_t solver type
- * @tparam idx_t optional index type for binary Configs
- * @param solver the solver
- * @param BCOidx optional index of the companion in a binary config
- */
-template <class solver_t, typename... idx_t>
-inline void initialize_EOS(solver_t& solver, idx_t... BCOidx) {
-    init_eos(*(solver.get_bconfig()), BCOidx...);
 }
 
 /**

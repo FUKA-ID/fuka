@@ -180,10 +180,10 @@ struct kadath_config_boost : public configurator_base {
         metadata[META_PARAMS::GIT_DESCRIBE] = "v2.X.X-XX-gXXXXXXX-dirty";
         metadata[META_PARAMS::BUILD_DATE] = Kadath::FUKA::build_date();
 
-        // Attempt to make things consistent with previous
-        // "Fix" to distinguish between v2.3 and <v2.3
-        // due to changes in the BNS solver.
-        // This hack should be deprecated with CONTROLS::NEW_ID
+        // The BNS file format changed with v2.3. A config without metadata
+        // tells the format by NEW_ID only: store a matching version, from
+        // which open_config sets NEW_ID again (off for versions older than
+        // v2.2, such as the placeholder v2.X.X).
         if (this->controls[CONTROLS::NEW_ID]) {
             metadata[META_PARAMS::FUKA_VERSION] = "v2.3.X";
             metadata[META_PARAMS::GIT_DESCRIBE] = "v2.3.X-XX-gXXXXXXX-dirty";

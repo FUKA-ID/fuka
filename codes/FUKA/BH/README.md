@@ -6,8 +6,8 @@
 The isolated BH code was created to test many aspects of the initial data creation such as
 formalism implementation, initial guess generation, and import into an evolution framework.
 It has now become a critical piece in generating binary ID that include a BH companion.
-The codes included here are simply the means for a user to generate an isolated BH and analyze it.  
-This is an excellent way for a new user to get acquainted with how the FUKA solvers work 
+The codes included here are simply the means for a user to generate an isolated BH and analyze it.
+This is an excellent way for a new user to get acquainted with how the FUKA solvers work
 since the interface is similar amongst the FUKA solvers by design.
 
 # Organization
@@ -34,7 +34,7 @@ We can deconstruct the name to make it understandable:
 
 - `BH_TOTAL_BC.` denotes a converged BH solution after the `TOTAL_BC` stage.
         This is meant to distinguish the solution from other stages such as the boosted BH stage (`LINBOOST`).
-        This also distinquishes it from checkpoints that can be turned on which are saved to file during each iteration of the solver
+        This also distinguishes it from checkpoints that can be turned on which are saved to file during each iteration of the solver
 - `0.5.0.`: In this case, we have a 0.5M BH with a dimensionless spin of zero
 - `s0`: the number of shells between the horizon and the compactified domain (`nshells`); solutions with another
         shell count are never reused
@@ -51,7 +51,6 @@ to verify the ID.  This can be done by running:
 Which results in the following:
 
 ```
-                ORDERS = d0-3 (9,9,8)
             Coord R_IN = +0.20812
                Coord R = +0.42977
            Coord R_OUT = +1.66493
@@ -73,33 +72,31 @@ Which results in the following:
                     Pz = +0.00000e+00
 ```
 
-The first block contains information related to the numerical space specifically the 
+The first block contains information related to the numerical space
+specifically the coordinate radii related to the domain decomposition.
 
-- resolution `[r,theta,phi]`
-- the coordinate radii related to the domain decomposition.
+The second block includes the
 
-The second block includes the 
-
-- proper radius of the horizon 
+- proper radius of the horizon
 - `[min, max]` of the lapse and conformal factor on the horizon.
 
-The third block contains the 
+The third block contains the
 
-- measured values of the fixing parameters: 
+- measured values of the fixing parameters:
     - Christodoulou mass (MCH)
     - irreducible mass (MIRR)
     - the dimensionless spin parameter (CHI)
-    
+
 - brackets are the values stored in the config file that the solution was fixed by
 
-Finally, the fourth block contains the 
+Finally, the fourth block contains the
 
-- variable spin frequency (Omega) 
+- variable spin frequency (Omega)
 - Komar mass
 - ADM quantities
 
 <b>
-Note: 
+Note:
 1. In all blocks, brackets denote the values stored in the config file that the solution was fixed by
 2. The `Diff` noted by the ADM mass is the symmetric difference between the ADM and Komar mass.
 
@@ -112,14 +109,14 @@ but we'll discuss only the details relevant to the BH case.  For details on all 
 see more in [Configurator README](../../../include/Configurator/).
 
 <b>
-Notes: 
+Notes:
 
 1. It is always best practice to generate new ID using the `initial_bh.info`.  Using old initial
 data unless for very small changes in `chi` is inefficient.
 
 2. In FUKAv2.2 a minimal Config file was introduced such that only the basic fixing parameters most
-relevant to users are shown.  This minimal Config file can be bypassed by running: 
-    
+relevant to users are shown.  This minimal Config file can be bypassed by running:
+
     solve full
 
 to obtain the full Config file. Although useful for development, there is little advantage to using
@@ -199,7 +196,7 @@ sequence_settings
 
 - `solver_max_iterations`: set the number of iterations not to exceed
 - `solver_precision`: Determines what is the maximum precision allowed by the solver that determines whether or not the solution has converged
-- `initial_resolution`: by default all solutions are ran at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
+- `initial_resolution`: by default all solutions are run at a default resolution of `[9,9,8]` prior to regridding to a higher resolution.  In the event one wants to increase the default `initial_resolution`, it can be done here
 
 # Your Second run!
 
@@ -207,18 +204,18 @@ Now that you've generated the simplest case and we have a better understanding o
 
 1. Open the initial config file in your favorite editor
 2. Set
-    - `mch 1` 
+    - `mch 1`
     - `chi 0.84`
     - `res 11`
 3. Run (using parallelization) using this config file, e.g. `mpirun ./bin/Release/solve initial_bh.info`
 
-Many things will run differently this time!  Most noteably are the following:
+Many things will run differently this time!  Most notably are the following:
 
 1. Even though the resolution was set to `res 11`, the initial solution is always constructed using `initial_resolution` value first.
 Currently the default initial resolution is `[9,9,8]`.
-2. Given the `chi` used is close to the maximum possible with the maximally sliced, flat background XCTS, an interative procedure
+2. Given the `chi` used is close to the maximum possible with the maximally sliced, flat background XCTS, an iterative procedure
 is done automatically to avoid the solution diverging.  This is done in three steps to ensure convergence
-    
+
     1. `chi = 0.5`
     2. `chi = 0.8`
     3. `chi = 0.84`
@@ -232,7 +229,6 @@ We can of course verify that the ID matches our expectation using
 `./bin/Release/reader BH_TOTAL_BC.1.0.84.s0.r11.info`
 
 ```
-                ORDERS = d0-3 (11,11,10)
             Coord R_IN = +0.32502
                Coord R = +0.54163
            Coord R_OUT = +2.60012
@@ -260,7 +256,7 @@ We can of course verify that the ID matches our expectation using
 
 In initial data generation, the initial setup is the most crucial.  When starting the BH solver from scratch we need to determine
 an initial guess for the input mass and aspin - `mch`, `chi`.  For this a crude estimate is generated based on a fixed value of the conformal
-factor of `conf = 1.55` to determine the domain decomposition and initial guess of the excision radius of 
+factor of `conf = 1.55` to determine the domain decomposition and initial guess of the excision radius of
 
     `rmid = 2 * mch / conf^2`
 
@@ -277,6 +273,6 @@ is obtained at `chi = 0.8` before attempting `chi > 0.8`.
 
 ## Automated resolution increase
 
-Once the above procedures are completed for the last stage and the input `res` is higher than the `initial_resolution`, 
-the low resolution solution is interpolated onto the higher resolution numerical grid and is used as the initial guess before 
+Once the above procedures are completed for the last stage and the input `res` is higher than the `initial_resolution`,
+the low resolution solution is interpolated onto the higher resolution numerical grid and is used as the initial guess before
 running the last stage again.  No additional iterative procedures are required at this point.

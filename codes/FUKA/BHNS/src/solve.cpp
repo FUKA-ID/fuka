@@ -60,7 +60,7 @@ static int code_main(int argc, char** argv) {
     } else {
         bconfig.open_config();
         bconfig.control(CONTROLS::SEQUENCES) = InitSolver::setup_first;
-        solvers::init_eos(bconfig, NODES::BCO1);
+        solvers::initialize_EOS(bconfig, NODES::BCO1);
         err = solvers::solve_binary_config(
             bconfig,
             InitSolver::outputdir,

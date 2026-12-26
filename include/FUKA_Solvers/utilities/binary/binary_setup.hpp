@@ -42,6 +42,30 @@
 namespace Kadath::FUKA_Solvers::binary_setup {
 
 /**
+ * @brief Config name of a stage (its key in FUKA_Config::MSTAGE).
+ * @param stage the stage
+ * @return its name, or its number if it has none
+ */
+inline std::string stage_name(int const stage) {
+    for (auto const& [name, s] : FUKA_Config::MSTAGE)
+        if (s == stage)
+            return name;
+    return std::to_string(stage);
+}
+
+/**
+ * @brief Config names of stages, each preceded by a space.
+ * @param stages the stages
+ * @return the names
+ */
+inline std::string stage_names(std::vector<FUKA_Config::STAGES> const& stages) {
+    std::string names;
+    for (FUKA_Config::STAGES const s : stages)
+        names += " " + stage_name(s);
+    return names;
+}
+
+/**
  * @brief Outer radius of both companions' shells: a third of the gap between
  * the larger companion and the midpoint of the binary.
  * @tparam config_t binary Configurator type

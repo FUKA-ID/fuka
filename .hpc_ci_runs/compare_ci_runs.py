@@ -173,13 +173,25 @@ def v2_to_v3_name(name: str) -> str:
     return stem + suffix
 
 
+_ORBIT = re.compile(r"(?<=_ECC_RED)(?P<head>.*\.q[\d.]+)\.o[^o]+\.a-?\d[-.\de]*(?=\.r\d{2}(\.|$))")
+
+
+def without_orbit(name: str) -> str:
+    """Return the file name without the orbit of an ``ECC_RED`` solution (``.o<ecc_omega>.a<adot>``).
+
+    Files are paired without it: older names do not have it, and the parameters themselves are compared.
+    """
+    return _ORBIT.sub(r"\g<head>", name)
+
+
 def reference_files(ref_root: Path, map_v2: bool) -> dict[Path, Path]:
-    """Return ``{path relative to the tree, as the new tree names it: reference file}``."""
+    """Return ``{path relative to the tree, as the new tree names it, without_orbit: reference file}``."""
     files = {}
     for ref in sorted(ref_root.rglob("*.info")):
         rel_path = ref.relative_to(ref_root)
         if map_v2:
             rel_path = rel_path.with_name(v2_to_v3_name(rel_path.name))
+        rel_path = rel_path.with_name(without_orbit(rel_path.name))
         if rel_path in files:
             raise ValueError(f"{files[rel_path]} and {ref} both map to {rel_path}")
         files[rel_path] = ref
@@ -209,7 +221,7 @@ def write_report(
     n_fail = 0
     for new in sorted(new_root.rglob("*.info")):
         rel_path = new.relative_to(new_root)
-        ref = refs.pop(rel_path, None)
+        ref = refs.pop(rel_path.with_name(without_orbit(rel_path.name)), None)
         if ref is None:
             lines.append(f"| `{rel_path}` | | | | | | FAIL: no reference |")
             n_fail += 1

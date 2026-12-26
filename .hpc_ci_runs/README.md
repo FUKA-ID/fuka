@@ -25,8 +25,9 @@ file has in addition is fine), when the pair has no numerical parameter in commo
 ## Regenerating the reference tree for a new major version
 
 Converged file names changed in v3.0.0: isolated solutions end in `.s<nshells>.r<res>` (was `.<nshells>.<res>`),
-binaries in `.q<q>.r<res>` (was `.q<q>.<nshells1>.<nshells2>.<res>`), and there is no `converged_` prefix. A v3 tree
-therefore has no partner in a v2.x reference. To make the v3.0.0 reference tree:
+binaries in `.q<q>.r<res>` (was `.q<q>.<nshells1>.<nshells2>.<res>`), and there is no `converged_` prefix. `ECC_RED`
+names also carry the orbit (`.o<ecc_omega>.a<adot>` before `.r<res>`), which the comparison ignores
+when it pairs files. A v3 tree therefore has no partner in a v2.x reference. To make the v3.0.0 reference tree:
 
 1. Build the library and the solvers at the release commit and run `generate_ci_runs.sh`; wait for all runs.
 2. Check the new tree against the v2.4.5 reference with the one-off name mapping:

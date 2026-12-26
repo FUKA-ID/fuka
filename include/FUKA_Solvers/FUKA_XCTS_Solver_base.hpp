@@ -137,6 +137,12 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
         return true;
     }
 
+    /// Copy the parameters this run prescribes for a later stage into the
+    /// config of a reused solution, which replaces the run's config (none by
+    /// default).
+    virtual void keep_prescribed_parameters(
+        base_config_t& /*old_config*/) const {}
+
     /**
      * @brief Step the config's resolution towards the final order of the
      * resolution sequence from the orders the current space has
@@ -293,7 +299,8 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
      * @brief Look for the converged solution of the current stage in the
      * output directory, the config's directory, then the central COs
      * directory (SAVE_COS). When found, the config is replaced by the
-     * solution's config, keeping the current stages, controls and settings.
+     * solution's config, keeping the current stages, controls and settings
+     * and the parameters of keep_prescribed_parameters.
      *
      * Rank 0 decides and broadcasts the path: the config's directory can
      * differ between ranks (only rank 0 writes and updates it), and every
@@ -301,9 +308,9 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
      *
      * Every rank reads the solution's `.info` file. A refined solution
      * (REFINED_LAYOUT) is accepted whatever its domain count; otherwise
-     * is_compatible_solution decides. The converged names carry the shell
-     * count (shells_resolution_tag), so a solution with another one is not
-     * found in the first place.
+     * is_compatible_solution decides. The names of isolated solutions carry
+     * the shell count (shells_resolution_tag), so one with another count is
+     * not found in the first place.
      *
      * @return true if a compatible solution was found
      */
@@ -343,9 +350,9 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
         for (auto idx : FUKA_Config::CONTROLS_ARY)
             old_solution.control(idx) = bconfig->control(idx);
         old_solution.control(FUKA_Config::CONTROLS::REFINED_LAYOUT) = refined;
-        for (auto idx = 0; idx < FUKA_Config::SEQ_SETTINGS::NUM_SEQ_SETTINGS;
-             ++idx)
+        for (auto idx : FUKA_Config::SEQ_SETTINGS_ARY)
             old_solution.seq_setting(idx) = bconfig->seq_setting(idx);
+        keep_prescribed_parameters(old_solution);
 
         auto [last_stage_name, last_idx] =
             FUKA_Config_Utils::get_last_enabled(FUKA_Config::MSTAGE,
@@ -359,12 +366,15 @@ struct FUKA_XCTS_Solver_base : public FUKA_Solver_base {
 
     /**
      * @brief Reload a converged solution of the current stage if one exists
-     * and RESOLVE is off.
+     * and RESOLVE is off. The eccentricity reduction (ECC_RED) is always
+     * solved: its orbit, part of the file name, can be a PN estimate that is
+     * only made in the stage's setup.
      *
      * @return true if the solution was reloaded (no solve needed)
      */
     bool reuse_previous_solution() {
-        if (bconfig->control(FUKA_Config::RESOLVE) || !solution_exists())
+        if (solver_stage == FUKA_Config::STAGES::ECC_RED ||
+            bconfig->control(FUKA_Config::RESOLVE) || !solution_exists())
             return false;
         if (rank == 0)
             std::cout << "Solved previously: " << bconfig->config_filename_abs()

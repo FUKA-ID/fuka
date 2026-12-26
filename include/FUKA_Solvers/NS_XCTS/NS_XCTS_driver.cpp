@@ -412,6 +412,16 @@ inline int NS_XCTS_binary_boost_driver(
     verify_ns_fixing_values(bconfig, tmp_seq);
     bool const boost = bconfig.set_stage(FUKA_Config::STAGES::BIN_BOOST);
     bconfig.set_stage(FUKA_Config::STAGES::BIN_BOOST) = false;
+    // a boosted star is never refined, only its stationary stages are
+    auto const& stages = bconfig.return_stages();
+    if (bconfig.control(FUKA_Config::CONTROLS::REFINE) && rank == 0 &&
+        !stages[FUKA_Config::STAGES::NOROT_BC] &&
+        !stages[FUKA_Config::STAGES::UNIFORM_ROT] &&
+        !stages[FUKA_Config::STAGES::DIFF_ROT])
+        std::cout << "Warning: refinement skipped: a boosted star is not "
+                     "refined, only its stationary stages (norot_bc, "
+                     "uniform_rot, diff_rot), and none is enabled"
+                  << std::endl;
     auto res{resolution};
     NS_XCTS_driver(bconfig, tmp_seq, res, outputdir);
     bconfig.set_stage(FUKA_Config::STAGES::BIN_BOOST) = boost;

@@ -166,7 +166,8 @@ enum CONTROLS {
     CO_USE_SHELLS,
     NEW_ID,
     USE_ISO_SOLVER,
-    REFINE,          ///< solution-driven refinement after the last stage
+    REFINE,          ///< solution-driven refinement (BNS, BHNS:
+                     ///< before the rescaling stages)
     REFINED_LAYOUT,  ///< the solution's layout was written by the refinement
     NUM_CONTROLS
 };
@@ -244,6 +245,7 @@ extern const std::map<std::string, CONTROLS> MCONTROLS_READ;
 extern const std::array<CONTROLS, NUM_CONTROLS> CONTROLS_ARY;
 
 extern const std::map<std::string, SEQ_SETTINGS> MSEQ_SETTINGS;
+extern const std::array<SEQ_SETTINGS, NUM_SEQ_SETTINGS> SEQ_SETTINGS_ARY;
 extern const std::map<std::string, STAGES> MBINHEADONSTAGE;
 extern const std::map<std::string, STAGES> MBNSSTAGE;
 extern const std::map<std::string, STAGES> MBHNSSTAGE;

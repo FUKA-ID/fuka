@@ -154,6 +154,11 @@ struct Binary_resolution_stepping {
     /// Without a step, regrid once at the same resolution after a solve of
     /// one of `stages` (step_resolution_or_fit).
     bool fit_same_resolution = false;
+    /// Only `stages` carry the resolution steps and the refinement (no
+    /// fallback to the last enabled stage): the later stages of a binary
+    /// with a star rescale its matter without solving hydrostatic
+    /// equilibrium, so they are solved on the grid of `stages`.
+    bool stages_only = false;
 };
 
 /// Quantities of a neutron star.
@@ -326,6 +331,14 @@ struct FUKA_XCTS_Binary_base
     /// the stars is not reused (binary_setup::same_shell_counts).
     bool is_compatible_solution(base_config_t& old_config) override {
         return binary_setup::same_shell_counts(*bconfig, old_config);
+    }
+
+    /// The orbit of the eccentricity reduction (ADOT, ECC_OMEGA) is this
+    /// run's, set or unset, whatever the reused solution's file states.
+    void keep_prescribed_parameters(base_config_t& old_config) const override {
+        for (auto const idx : {FUKA_Config::BIN_PARAMS::ADOT,
+                               FUKA_Config::BIN_PARAMS::ECC_OMEGA})
+            old_config.set(idx) = bconfig->set(idx);
     }
 
     /**
@@ -581,10 +594,12 @@ struct FUKA_XCTS_Binary_base
 
     /**
      * @brief Converged filename
-     * `<prefix>[_<stage>].[<eos>.]<dist>.<chi1>.<chi2>.<Mtot>.q<q>.r<res>`
-     * (res: BIN_RES; masses: Christodoulou mass of a hole, ADM mass of a
-     * star; the EOS of the first companion with matter). Sets Q in the
-     * config (binary_setup::set_mass_ratio).
+     * `<prefix>[_<stage>].[<eos>.]<dist>.<chi1>.<chi2>.<Mtot>.q<q>.r<res>`,
+     * in the eccentricity reduction (ECC_RED) with its orbit
+     * `.o<ECC_OMEGA>.a<ADOT>` before `.r<res>` (res: BIN_RES;
+     * masses: Christodoulou mass of a hole, ADM mass of a star; the EOS of
+     * the first companion with matter). Sets Q in the config
+     * (binary_setup::set_mass_ratio).
      * @param stage stage name (none if empty)
      * @return the file name, without extension
      */
@@ -611,8 +626,11 @@ struct FUKA_XCTS_Binary_base
         ss << cfg(FUKA_Config::BIN_PARAMS::DIST) << "."
            << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO1) << "."
            << cfg(FUKA_Config::BCO_PARAMS::CHI, FUKA_Config::NODES::BCO2) << "."
-           << mtot << ".q" << cfg(FUKA_Config::BIN_PARAMS::Q) << "."
-           << resolution_tag(int(cfg(FUKA_Config::BIN_PARAMS::BIN_RES)));
+           << mtot << ".q" << cfg(FUKA_Config::BIN_PARAMS::Q) << ".";
+        if (this->solver_stage == FUKA_Config::STAGES::ECC_RED)
+            ss << "o" << cfg(FUKA_Config::BIN_PARAMS::ECC_OMEGA) << ".a"
+               << cfg(FUKA_Config::BIN_PARAMS::ADOT) << ".";
+        ss << resolution_tag(int(cfg(FUKA_Config::BIN_PARAMS::BIN_RES)));
         return ss.str();
     }
 
@@ -627,24 +645,31 @@ struct FUKA_XCTS_Binary_base
 
     /**
      * @brief Solve the enabled stages in solve order with the resolution
-     * steps, one rule for every binary: after a stepping stage the
-     * resolution is stepped up to the final one (step_resolution_or_fit:
-     * regrid and solve that stage again at each step). The stepping stages
-     * are the enabled ones of `stepping.stages`, or, if none of them is
-     * enabled, the last enabled stage. So the stages before the first
-     * stepping stage are solved at the initial resolution only, the stages
-     * after it at the final one. Collective.
+     * steps and the refinement, one rule for every binary: after a stepping
+     * stage the resolution is stepped up to the final one
+     * (step_resolution_or_fit: regrid and solve that stage again at each
+     * step), and after the last stepping stage the solution is refined
+     * (CONTROLS::REFINE). The stepping stages are the enabled ones of
+     * `stepping.stages`, or, if none of them is enabled, the last enabled
+     * stage (none with `stepping.stages_only`). So the stages before the
+     * first stepping stage are solved at the initial resolution only, the
+     * stages after the last one on its final (refined) grid. Collective.
      *
      * @tparam solve_stage_f bool f(STAGES): solve one stage (its file
      * names and variants), return false if a converged solution was reused
+     * @tparam refine_f void f(): refine the current solution
      * @param order the solver's stages in solve order
      * @param stepping the solver's stepping stages
      * @param solve_stage the stage solve
+     * @param refine the refinement (refinement::refine_solution)
+     * @throws Collective_error with `stepping.stages_only` if the resolution
+     * sequence has steps left and none of `stepping.stages` is enabled
      */
-    template <class solve_stage_f>
+    template <class solve_stage_f, class refine_f>
     void solve_stages(std::vector<FUKA_Config::STAGES> const& order,
                       Binary_resolution_stepping const& stepping,
-                      solve_stage_f&& solve_stage) {
+                      solve_stage_f&& solve_stage,
+                      refine_f&& refine) {
         // a reused solution replaces the config's stages: decide up front
         auto const enabled = bconfig->return_stages();
         auto const is_enabled = [&](FUKA_Config::STAGES const s) {
@@ -660,14 +685,44 @@ struct FUKA_XCTS_Binary_base
                                            is_enabled);
         auto const last =
             std::find_if(order.rbegin(), order.rend(), is_enabled);
+        auto const carries = [&](FUKA_Config::STAGES const s) {
+            return own_stage ? is_stepping(s)
+                             : !stepping.stages_only && s == *last;
+        };
+        auto const last_carrier =
+            std::find_if(order.rbegin(),
+                         order.rend(),
+                         [&](FUKA_Config::STAGES const s) {
+                             return is_enabled(s) && carries(s);
+                         });
+        bool const refine_on = bconfig->control(FUKA_Config::CONTROLS::REFINE);
+        if (last_carrier == order.rend()) {
+            std::string const why =
+                " is only done in a stage that solves hydrostatic "
+                "equilibrium (" +
+                binary_setup::stage_names(stepping.stages).substr(1) +
+                "); the later stages only rescale the matter";
+            int const res = int((*bconfig)(this->resolution->get_indices()));
+            if (res < int(this->resolution->final()))
+                throw Collective_error(
+                    prefix + "_XCTS: stepping the resolution to " +
+                    std::to_string(int(this->resolution->final())) + why +
+                    ", and none is enabled");
+            if (refine_on && this->rank == 0)
+                std::cout << "Warning: refinement skipped: refinement" << why
+                          << ", and none is enabled" << std::endl;
+        }
 
         for (FUKA_Config::STAGES const s : order) {
             if (!is_enabled(s))
                 continue;
             bool const solved = solve_stage(s);
-            if (own_stage ? is_stepping(s) : s == *last)
-                this->step_resolution_or_fit(
-                    own_stage && stepping.fit_same_resolution && solved);
+            if (!carries(s))
+                continue;
+            this->step_resolution_or_fit(
+                own_stage && stepping.fit_same_resolution && solved);
+            if (refine_on && s == *last_carrier)
+                refine();
         }
     }
 

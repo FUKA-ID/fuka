@@ -66,7 +66,7 @@ static int code_main(int argc, char** argv) {
         // We now have to assume bconfig is a minimal config
         // that contains sequences _init/_final
         run_on_every_rank("reading the config", [&] { bconfig.open_config(); });
-        Kadath::FUKA_Solvers::init_eos(bconfig);
+        Kadath::FUKA_Solvers::initialize_EOS(bconfig);
         bconfig.control(CONTROLS::SEQUENCES) = InitSolver::setup_first;
 
         Tree tree;

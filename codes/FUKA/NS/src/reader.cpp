@@ -14,6 +14,7 @@
 #include "EOS/FUKA_EOS_Utilities.hh"
 #include "FUKA_Solvers/utilities/solver/fuka_main.hpp"
 #include "FUKA_Solvers/utilities/solver/solver_utilities.hpp"
+#include "FUKA_Solvers/utilities/refinement/spherical_layout.hpp"
 #include "bco_utilities.hpp"
 #include "coord_fields.hpp"
 #include "kadath_adapted.hpp"
@@ -294,7 +295,12 @@ struct reader_3d {
                   << std::endl
                   << FORMAT << "Px = " << Px << std::endl
                   << FORMAT << "Py = " << Py << std::endl
-                  << FORMAT << "Pz = " << Pz << std::endl;
+                  << FORMAT << "Pz = " << Pz << "\n\n";
+
+        FUKA_Solvers::refinement::print_layout_table(
+            "Resolution Layout",
+            space,
+            space);
     }
 };
 
@@ -319,7 +325,7 @@ static int code_main(int argc, char** argv) {
     kadath_config_boost<BCO_NS_INFO> bconfig(ifilename);
     Kadath::FUKA_Solvers::require_solution_file(bconfig, 0, false);
     // setup the EOS
-    Kadath::FUKA_Solvers::init_eos(bconfig);
+    Kadath::FUKA_Solvers::initialize_EOS(bconfig);
     const std::string eos_type = bconfig.eos<std::string>(EOSTYPE);
     EOS_Function_Dispatcher::dispatch<reader_3d>(bconfig, eos_type, bconfig);
 

@@ -38,7 +38,7 @@ void copy_sequence_settings(config_t& seqconfig, config_t& bconfig) {
     using namespace ::Kadath::FUKA_Config;
     // only modified settings: the remaining defaults are needed to build the
     // sequence
-    for (auto idx = 0; idx < SEQ_SETTINGS::NUM_SEQ_SETTINGS; ++idx)
+    for (auto idx : SEQ_SETTINGS_ARY)
         if (!std::isnan(seqconfig.seq_setting(idx)))
             bconfig.seq_setting(idx) = seqconfig.seq_setting(idx);
     for (auto idx : CONTROLS_ARY)

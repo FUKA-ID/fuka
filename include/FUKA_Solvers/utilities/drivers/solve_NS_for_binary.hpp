@@ -54,7 +54,7 @@ std::string solve_NS_for_binary(config_t& bconfig,
     // strongly deformed stars (NS_DIFFROT).
     nsconfig.control(FUKA_Config::CONTROLS::USE_ISO_SOLVER) = false;
 
-    for (int i = 0; i < FUKA_Config::SEQ_SETTINGS::NUM_SEQ_SETTINGS; ++i)
+    for (auto i : FUKA_Config::SEQ_SETTINGS_ARY)
         nsconfig.seq_setting(i) = bconfig.seq_setting(i);
 
     Parameter_sequence resolution("res", FUKA_Config::BCO_PARAMS::BCO_RES);

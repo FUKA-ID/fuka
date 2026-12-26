@@ -37,7 +37,7 @@ std::string solve_BH_for_binary(config_t& bconfig,
     for (auto i : FUKA_Config::CONTROLS_ARY)
         bhconfig.control(i) = bconfig.control(i);
 
-    for (int i = 0; i < FUKA_Config::SEQ_SETTINGS::NUM_SEQ_SETTINGS; ++i)
+    for (auto i : FUKA_Config::SEQ_SETTINGS_ARY)
         bhconfig.seq_setting(i) = bconfig.seq_setting(i);
 
     Parameter_sequence resolution("res", FUKA_Config::BCO_PARAMS::BCO_RES);

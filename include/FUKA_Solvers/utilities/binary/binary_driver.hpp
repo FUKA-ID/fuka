@@ -48,15 +48,7 @@ void require_solver_stages(config_t& bconfig,
                            std::vector<FUKA_Config::STAGES> const& supported) {
     int rank = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    auto const key = [](int const stage) {
-        for (auto const& [name, s] : FUKA_Config::MSTAGE)
-            if (s == stage)
-                return name;
-        return std::to_string(stage);
-    };
-    std::stringstream names;
-    for (FUKA_Config::STAGES const s : supported)
-        names << " " << key(s);
+    std::string const names = binary_setup::stage_names(supported);
 
     auto& stages = bconfig.return_stages();
     bool any = false;
@@ -70,15 +62,16 @@ void require_solver_stages(config_t& bconfig,
             continue;
         stages[s] = false;
         if (rank == 0)
-            std::cerr << "Warning: " << solver << " has no stage '" << key(s)
-                      << "'; it is ignored (supported stages:" << names.str()
-                      << ")." << std::endl;
+            std::cerr << "Warning: " << solver << " has no stage '"
+                      << binary_setup::stage_name(s)
+                      << "'; it is ignored (supported stages:" << names << ")."
+                      << std::endl;
     }
     if (!any)
         throw Collective_error(solver +
                                ": no supported stage is enabled, nothing "
                                "would be solved (supported stages:" +
-                               names.str() + ")");
+                               names + ")");
 }
 
 /**

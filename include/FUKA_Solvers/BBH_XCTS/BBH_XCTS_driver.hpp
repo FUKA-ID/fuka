@@ -90,17 +90,18 @@ inline int BBH_XCTS_solution_driver(
     outputdir = prepare_outputdir(outputdir, rank);
 
     BBH_XCTS solver(&bconfig, resolution, outputdir, rank);
-    solver.solve_stages(BBH_XCTS_detail::solver_stages,
-                        BBH_XCTS_detail::stepping,
-                        [&](FUKA_Config::STAGES const stage) {
-                            return BBH_XCTS_detail::solve_stage(solver,
-                                                                bconfig,
-                                                                stage);
-                        });
-    if (bconfig.control(FUKA_Config::CONTROLS::REFINE))
-        refinement::refine_solution(solver,
-                                    refinement::read_refinement_config(bconfig),
-                                    outputdir);
+    solver.solve_stages(
+        BBH_XCTS_detail::solver_stages,
+        BBH_XCTS_detail::stepping,
+        [&](FUKA_Config::STAGES const stage) {
+            return BBH_XCTS_detail::solve_stage(solver, bconfig, stage);
+        },
+        [&] {
+            refinement::refine_solution(solver,
+                                        refinement::read_refinement_config(
+                                            bconfig),
+                                        outputdir);
+        });
     MPI_Barrier(MPI_COMM_WORLD);
     return EXIT_SUCCESS;
 }

@@ -529,7 +529,8 @@ inline void print_refinement(std::string const& title,
                              std::ostream& out = std::cout) {
     out << title << " (tolerance " << tol
         << "): group, domains, orders (N_r, N_theta, N_phi) -> refined, tails "
-           "r / theta / phi (worst domain) -> refined"
+           "r / theta / phi (worst domain) -> refined (\"next\": measured "
+           "by the next pass)"
         << std::endl;
     std::ios_base::fmtflags const f(out.flags());
     std::streamsize const prec = out.precision();
@@ -543,7 +544,10 @@ inline void print_refinement(std::string const& title,
                 << (dir < 2 ? " / " : "");
         out << " -> ";
         for (int dir = 0; dir < 3; ++dir)
-            out << g.new_tail[dir] << (dir < 2 ? " / " : "");
+            // NaN: the extrapolation cannot predict this order
+            (std::isnan(g.new_tail[dir]) ? out << "next"
+                                         : out << g.new_tail[dir])
+                << (dir < 2 ? " / " : "");
         out << (g.frozen ? "  [frozen]" : "") << std::endl;
         out.flags(f);
         out.precision(prec);

@@ -4,7 +4,7 @@
 # 1. Overview
 
 The NS_isotropic code generates stationary, axisymmetric neutron stars (non-rotating, uniformly rotating and
-differentially rotating) in quasi-isotropic coordinates
+differentially rotating) in quasi-isotropic coordinates as described in [Tootle et al, 2026](https://arxiv.org/abs/2601.05176)
 
     ds^2 = -N^2 dt^2 + A^2 (dr^2 + r^2 dtheta^2) + B^2 r^2 sin^2(theta) (dphi - omega dt)^2
 

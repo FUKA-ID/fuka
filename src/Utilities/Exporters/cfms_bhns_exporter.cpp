@@ -52,7 +52,7 @@ CFMS_BHNS_Exporter& CFMS_BHNS_Exporter::operator=(const CFMS_BHNS_Exporter& b) {
 
 void CFMS_BHNS_Exporter::initialize_eos() {
     using namespace Kadath::FUKA_EOS;
-    EOS_initialize::init(*bconfig, FUKA_Config::NODES::BCO1);
+    initialize_EOS(*bconfig, FUKA_Config::NODES::BCO1);
     eos_file = (*bconfig).template eos<std::string>(
         Kadath::FUKA_Config::EOS_PARAMS::EOSFILE,
         Kadath::FUKA_Config::NODES::BCO1);

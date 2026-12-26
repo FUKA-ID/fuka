@@ -55,8 +55,8 @@
  * failed with every configuration of mumps_retry_ladder) and
  * std::invalid_argument (a bad environment setting). The run stops (abort)
  * only where it cannot continue: a residual that differs between ranks
- * (MPI_Abort) and the legacy checks of the dense path (singular Jacobian,
- * more equations than unknowns).
+ * (MPI_Abort) and the legacy checks (a singular Jacobian on the dense path,
+ * a number of equations different from the number of unknowns).
  */
 #pragma once
 

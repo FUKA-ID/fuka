@@ -3,10 +3,13 @@
 
 # 1. Overview
 
-The NS_DIFFROT code generates isolated neutron stars in the same conformally flat, maximally sliced XCTS
-formulation as the NS solver, but the stars can be differentially rotating.  Differential rotation follows
-the KEH "j-constant" law (Komatsu, Eriguchi & Hachisu 1989, MNRAS 239, 153; in the form used here
-arXiv:2601.05176 eq. (46))
+The NS_DIFFROT code generates isolated neutron stars in the same
+conformally flat, maximally sliced XCTS formulation as the NS solver, but
+the stars can be differentially rotating. The solver here is described in
+[Tootle et al, 2026](https://arxiv.org/abs/2601.05176). Currently,
+differential rotation follows the KEH "j-constant" law (Komatsu, Eriguchi
+& Hachisu 1989, MNRAS 239, 153; in the form used here arXiv:2601.05176
+eq. (46))
 
     Omega = Omega_c - j / A^2
 
@@ -71,7 +74,6 @@ stage, we can use the reader to verify the ID.  This can be done by running:
 Which results in the following:
 
 ```
-                ORDERS = d0-3 (9,9,8)
             Coord R_IN = +3.16650
                Coord R = [+6.33300, +6.33300]
            Coord R_OUT = +10.24700
@@ -193,7 +195,6 @@ We can of course verify that the ID matches our expectation using
 `./bin/Release/reader NS_DIFF_ROT.togashi.keh.madm.1.6.Ar.1.Rr.0.6.s0.r13.info`
 
 ```
-                ORDERS = d0-3 (13,13,12)
             Coord R_IN = +2.26125
                Coord R = [+4.52691, +7.54485]
            Coord R_OUT = +12.19594

@@ -42,13 +42,13 @@ bool close(double const a, double const b, double const rel) {
     return std::abs(a - b) <= rel * std::abs(b);
 }
 
-/// NS config with the given EOS, initialized (init_eos)
+/// NS config with the given EOS, initialized (initialize_EOS)
 config_t ns_config(std::string const& eosfile, std::string const& eostype) {
     config_t bconfig;
     bconfig.set_defaults();
     bconfig.set_eos(EOS_PARAMS::EOSFILE) = eosfile;
     bconfig.set_eos(EOS_PARAMS::EOSTYPE) = eostype;
-    init_eos(bconfig);
+    initialize_EOS(bconfig);
     return bconfig;
 }
 
