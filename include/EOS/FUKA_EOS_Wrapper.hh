@@ -68,8 +68,8 @@ struct FUKA_EOS_Wrapper {
             double P_bounded =
                 Kadath::GHL_EOS::ghl_tabulated_check_press(ghl_eos_params,
                                                            P_in);
-            rho = ghl_tabulated_compute_rho_from_P(ghl_eos_params.get(),
-                                                   P_bounded);
+            ghl_abort_if_error(ghl_tabulated_compute_rho_from_P(
+                ghl_eos_params.get(), P_bounded, &rho));
         }
 #endif
         return rho;
@@ -103,7 +103,8 @@ struct FUKA_EOS_Wrapper {
         } else if constexpr (eos == ghl_eos_tabulated) {
             rho = Kadath::GHL_EOS::ghl_tabulated_check_rho(ghl_eos_params,
                                                            rhoB_in);
-            eps = ghl_tabulated_compute_eps_from_rho(ghl_eos_params.get(), rho);
+            ghl_abort_if_error(ghl_tabulated_compute_eps_from_rho(
+                ghl_eos_params.get(), rho, &eps));
         }
 #endif
         return rho * (1.0 + eps);
@@ -138,9 +139,8 @@ struct FUKA_EOS_Wrapper {
         } else if constexpr (eos == ghl_eos_tabulated) {
             rho = Kadath::GHL_EOS::ghl_tabulated_check_rho(ghl_eos_params,
                                                            rhoB_in);
-            dpress_cold_drho =
-                ghl_tabulated_compute_dP_drho_from_rho(ghl_eos_params.get(),
-                                                       rho);
+            ghl_abort_if_error(ghl_tabulated_compute_dP_drho_from_rho(
+                ghl_eos_params.get(), rho, &dpress_cold_drho));
         }
 #endif
         return dpress_cold_drho;
@@ -179,7 +179,8 @@ struct FUKA_EOS_Wrapper {
         } else if constexpr (eos == ghl_eos_tabulated) {
             rho = Kadath::GHL_EOS::ghl_tabulated_check_rho(ghl_eos_params,
                                                            rhoB_in);
-            P = ghl_tabulated_compute_P_from_rho(ghl_eos_params.get(), rho);
+            ghl_abort_if_error(ghl_tabulated_compute_P_from_rho(
+                ghl_eos_params.get(), rho, &P));
         }
 #endif
         return P;
@@ -211,9 +212,10 @@ struct FUKA_EOS_Wrapper {
         } else if constexpr (eos == ghl_eos_tabulated) {
             rhoB_in = Kadath::GHL_EOS::ghl_tabulated_check_rho(ghl_eos_params,
                                                                rhoB_in);
-            P = ghl_tabulated_compute_P_from_rho(ghl_eos_params.get(), rhoB_in);
-            eps_cold = ghl_tabulated_compute_eps_from_rho(ghl_eos_params.get(),
-                                                          rhoB_in);
+            ghl_abort_if_error(ghl_tabulated_compute_P_from_rho(
+                ghl_eos_params.get(), rhoB_in, &P));
+            ghl_abort_if_error(ghl_tabulated_compute_eps_from_rho(
+                ghl_eos_params.get(), rhoB_in, &eps_cold));
         }
 #endif
         return P;

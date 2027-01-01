@@ -1,5 +1,6 @@
 // clang-format off
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -10,7 +11,7 @@
 #ifdef WITH_GRHAYL_EOS
 #include <ghl/ghl.h>
 #define FUKA_MAX_EOS_PARAMS \
-    MAX(MAX_EOS_PARAMS, Kadath::Margherita::Cold_PWPoly::max_num_pieces)
+    std::max(MAX_EOS_PARAMS, Kadath::Margherita::Cold_PWPoly::max_num_pieces)
 #else
 #define FUKA_MAX_EOS_PARAMS Kadath::Margherita::Cold_PWPoly::max_num_pieces
 #endif

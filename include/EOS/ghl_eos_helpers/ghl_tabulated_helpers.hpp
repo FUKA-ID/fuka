@@ -67,7 +67,7 @@ inline auto populate_ghl_tabulated(std::string table_par_file) {
 
     parse_3d_EOS_par_file parser;
     parser(table_par_file);
-    ghl_initialize_tabulated_eos_functions_and_params(
+    ghl_abort_if_error(ghl_initialize_tabulated_eos_functions_and_params(
         parser.table_abspath.c_str(),
         parser.rho_atm,
         parser.rho_min,
@@ -78,8 +78,9 @@ inline auto populate_ghl_tabulated(std::string table_par_file) {
         parser.T_atm,
         parser.T_min,
         parser.T_max,
-        &eos);
-    ghl_tabulated_compute_Ye_P_eps_of_rho_beq_constant_T(parser.T_beta, &eos);
+        &eos));
+    ghl_abort_if_error(
+        ghl_tabulated_compute_Ye_P_eps_of_rho_beq_constant_T(parser.T_beta, &eos));
     eos_params = std::make_unique<ghl_eos_parameters>(eos);
 
     ghl_modify_beta_equ_table(eos_params);
@@ -102,7 +103,7 @@ inline auto ghl_setup_table(std::string table_par_file) {
 inline double ghl_tabulated_rho__h_cold(
     std::unique_ptr<ghl_eos_parameters>& ghl_eos_params,
     double& h_in) {
-    // GRHayL will throw an error rather than enforce table bounds
+    // GRHayL returns an error rather than enforcing table bounds
     // so we enforce them here instead.
     size_t const N = ghl_eos_params->N_rho;
     const double h_min = std::exp(ghl_eos_params->lh_of_lr[0]);
@@ -121,10 +122,11 @@ inline double ghl_tabulated_rho__h_cold(
     // in Margherita::Cold_Table
     const auto func = [&](const double& lrho) {
         double const rho = std::exp(lrho);
-        double const eps =
-            ghl_tabulated_compute_eps_from_rho(ghl_eos_params.get(), rho);
-        double const press =
-            ghl_tabulated_compute_P_from_rho(ghl_eos_params.get(), rho);
+        double eps = 0.0, press = 0.0;
+        ghl_abort_if_error(ghl_tabulated_compute_eps_from_rho(
+            ghl_eos_params.get(), rho, &eps));
+        ghl_abort_if_error(ghl_tabulated_compute_P_from_rho(
+            ghl_eos_params.get(), rho, &press));
 
         return h_in - (1. + eps + press / std::exp(lrho));
     };
