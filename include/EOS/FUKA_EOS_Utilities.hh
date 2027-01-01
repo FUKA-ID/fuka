@@ -102,11 +102,11 @@ struct EOS_Function_Dispatcher {
             return wrapper.template operator()<F>(std::forward<Args>(args)...);
         }
 #ifdef WITH_GRHAYL_EOS
-        else if (eos_type == "grhayl_eos_tabulated") {
+        else if (eos_type == "ghl_eos_tabulated") {
             using eos_t = FUKA_EOS_Wrapper<fuka_eos_t, ghl_eos_tabulated>;
             functor_wrapper<eos_t> wrapper;
             return wrapper.template operator()<F>(std::forward<Args>(args)...);
-        } else if (eos_type == "grhayl_eos_hybrid") {
+        } else if (eos_type == "ghl_eos_hybrid") {
             using eos_t = FUKA_EOS_Wrapper<fuka_eos_t, ghl_eos_hybrid>;
             functor_wrapper<eos_t> wrapper;
             return wrapper.template operator()<F>(std::forward<Args>(args)...);
@@ -164,14 +164,14 @@ struct EOS_initialize {
             return;
         }
 #ifdef WITH_GRHAYL_EOS
-        else if (eos_type == "grhayl_eos_tabulated") {
+        else if (eos_type == "ghl_eos_tabulated") {
             using eos_t = FUKA_EOS_Wrapper<fuka_eos_t, ghl_eos_tabulated>;
 
             using namespace ::Kadath::GHL_EOS;
             auto eos_params = ghl_setup_table(filename);
             eos_t::ghl_eos_params = std::move(eos_params);
             return;
-        } else if (eos_type == "grhayl_eos_hybrid") {
+        } else if (eos_type == "ghl_eos_hybrid") {
             using eos_t = FUKA_EOS_Wrapper<fuka_eos_t, ghl_eos_hybrid>;
             using namespace ::Kadath::GHL_EOS;
             auto eos_params = populate_ghl_polytrope(filename);
