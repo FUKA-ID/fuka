@@ -82,6 +82,8 @@ This list is defined manually so as to ensure only publications where FUKA was u
 Therefore, it must be updated periodically.
 """
 publication_id_list = [
+    3249394,
+    3242963,
     3239665,
     3233372,
     3227676,
